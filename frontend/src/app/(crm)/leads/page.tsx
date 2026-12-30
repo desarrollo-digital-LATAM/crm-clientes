@@ -29,6 +29,7 @@ const initialQuery: LeadQuery = { page: 1, limit: 20 };
 
 export default function LeadsPage() {
   const [query, setQuery] = useState<LeadQuery>(initialQuery);
+  const filtered = Boolean(query.status || query.source || query.serviceInterest || query.search);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Lead>();
   const [notice, setNotice] = useState<string>();
@@ -173,15 +174,15 @@ export default function LeadsPage() {
     <section
       className={`mx-auto ${view === "pipeline" ? "max-w-[1680px]" : "max-w-[1480px]"}`}
     >
-      <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
             Proceso comercial
           </p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-tight">
+          <h1 className="text-[26px] font-semibold tracking-tight">
             Prospectos
           </h1>
-          <p className="mt-2 text-sm text-[var(--muted-foreground)]">
+          <p className="text-sm text-[var(--muted-foreground)]">
             Gestiona tus oportunidades comerciales y próximos contactos.
           </p>
         </div>
@@ -272,7 +273,7 @@ export default function LeadsPage() {
           </button>
         </div>
       ) : leads.data?.data.length ? (
-        <div className="mt-7">
+        <div className="mt-4">
           <LeadTable
             leads={leads.data.data}
             {...leads.data.pagination}
@@ -290,16 +291,16 @@ export default function LeadsPage() {
       ) : (
         <div className="mt-7 border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-16 text-center">
           <p className="text-[15px] font-medium">
-            {leads.data?.pagination.total
+            {filtered
               ? "No encontramos prospectos con estos filtros."
               : "No hay prospectos todavía"}
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted-foreground)]">
-            {leads.data?.pagination.total
+            {filtered
               ? "Prueba con otros criterios de búsqueda."
               : "Crea tu primer prospecto para comenzar a gestionar el tablero."}
           </p>
-          {!leads.data?.pagination.total && (
+          {!filtered && (
             <button
               type="button"
               onClick={openNew}

@@ -11,16 +11,16 @@ export function AppHeader({ user, onMenu }: { user: { name: string | null; email
   const title = pathname.startsWith('/leads') ? 'Prospectos' : pathname.startsWith('/clientes') ? 'Clientes' : pathname.startsWith('/notificaciones') ? 'Notificaciones' : pathname.startsWith('/usuarios') ? 'Usuarios' : pathname.startsWith('/recordatorios') ? 'Recordatorios' : 'Inicio';
 
   return (
-    <header className="flex min-h-[76px] items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-5 sm:px-10">
+    <header className="flex min-h-[76px] items-center justify-between gap-1 sm:gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-2 sm:px-10">
       <title>{`${title} | CRM Clientes`}</title>
       <button type="button" onClick={onMenu} className="rounded-md p-2.5 text-[var(--muted-foreground)] hover:bg-[var(--muted)] lg:hidden" aria-label="Abrir menú">
         <Menu size={21} />
       </button>
       <div className="min-w-0">
-        <p className="truncate text-[17px] font-semibold tracking-tight">{title}</p>
+        <p className="break-words text-[15px] sm:text-[17px] font-semibold tracking-tight">{title}</p>
         <p className="hidden text-sm text-[var(--muted-foreground)] sm:block">CRM Clientes · Gestión comercial</p>
       </div>
-      <div className="ml-auto flex items-center gap-3 sm:gap-5">
+      <div className="ml-auto flex items-center gap-1 sm:gap-5">
         <NotificationBell />
         <ThemeToggle />
         <div className="hidden text-right sm:block">

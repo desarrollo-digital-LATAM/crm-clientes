@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,7 +29,8 @@ export default function LogoutButton() {
       onClick={logout}
       disabled={loading}
     >
-      {loading ? "Cerrando..." : "Cerrar sesión"}
+      <LogOut aria-hidden size={17} className="sm:hidden" />
+      <span className="max-sm:sr-only">{loading ? "Cerrando..." : "Cerrar sesión"}</span>
     </button>
   );
 }
