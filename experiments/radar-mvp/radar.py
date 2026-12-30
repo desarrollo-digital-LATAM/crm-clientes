@@ -1,6 +1,8 @@
 """Consulta local de RSS y fechas y enlaces de convocatorias públicas."""
 import json
+import os
 import re
+from secrets import compare_digest
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
@@ -18,15 +20,19 @@ FEEDS = {
     "/desarrollo": "/job_category/development/feed/",
     "/diseno": "/job_category/design/feed/",
 }
-PAGE = Path(__file__).with_name("index.html").read_bytes()
+KEY = os.environ.get("CRM_RADAR_KEY", "")
 SOURCE = Path(__file__).with_name("fuente.json")
+source_state = "missing"
 if SOURCE.exists():
-    config = json.loads(SOURCE.read_text(encoding="utf8"))
-    domain, collection = config["dominio"], config["coleccion"]
-    if not (re.fullmatch(r"[\w.-]+\.org\.pe", domain) and re.fullmatch(r"[a-z0-9-]+", collection)):
-        raise ValueError("Revisar la fuente local")
-    FEEDS["/privada"] = f"https://{domain}/wp-json/wp/v2/{collection}"
-    PAGE = PAGE.replace(b'data-extra="0"', b'data-extra="1"')
+    try:
+        config = json.loads(SOURCE.read_text(encoding="utf8"))
+        domain, collection = config["dominio"], config["coleccion"]
+        if not (re.fullmatch(r"[\w.-]+\.org\.pe", domain) and re.fullmatch(r"[a-z0-9-]+", collection)):
+            raise ValueError("Revisar la fuente local")
+        FEEDS["/privada"] = f"https://{domain}/wp-json/wp/v2/{collection}"
+        source_state = "ready"
+    except (ValueError, OSError, KeyError, TypeError):
+        source_state = "error"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -85,7 +91,7 @@ def notices():
             continue
         slug = link.split("/")[-1].replace("-", " ")
         match = re.search(r"\b(web|wordpress|landing|ecommerce|tienda virtual|tienda online|catalogo digital)\b", slug)
-        row.update(date=date.isoformat(), age=age, hint=domain, title="Abrir convocatoria",
+        row.update(date=date.isoformat(), age=age, hint=domain, title=slug.capitalize()[:180],
                    service=match[0] if match else "", reason="" if match else "Sin indicio web en el enlace")
     return rows
 
@@ -118,6 +124,11 @@ def read_feed(path):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def authorized(self):
+        auth = self.headers.get("Authorization", "")
+        return (bool(KEY) and self.headers.get("Host") == HOST and auth.isascii()
+                and compare_digest(auth, "Bearer " + KEY))
+
     def log_message(self, *args):
         pass
 
@@ -135,13 +146,12 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_GET(self):
-        if self.headers.get("Host") != HOST or self.path != "/":
+        if not self.authorized() or self.path != "/estado":
             return self.send_error(404)
-        self.respond(PAGE, "text/html")
+        self.respond(json.dumps({"ready": True, "privateSource": source_state}).encode())
 
     def do_POST(self):
-        if (self.headers.get("Host") != HOST or self.headers.get("Origin") != "http://" + HOST
-                or self.path not in FEEDS or self.headers.get("X-Radar") != "1"):
+        if not self.authorized() or self.path not in FEEDS:
             return self.send_error(403)
         try:
             result = {"rows": notices() if self.path == "/privada" else read_feed(self.path)}
@@ -153,8 +163,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if not re.fullmatch("[a-f0-9]{48}", KEY):
+        raise SystemExit("Inicia el motor desde npm run dev.")
     with ThreadingHTTPServer(ADDRESS, Handler) as server:
-        print("http://" + HOST + "/  ·  Ctrl+C para salir")
         try:
             server.serve_forever()
         except KeyboardInterrupt:

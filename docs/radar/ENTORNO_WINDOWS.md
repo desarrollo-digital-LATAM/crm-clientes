@@ -21,8 +21,19 @@ Con los servicios activos:
 
 Cerrar sesión y ejecutar `.\scripts\crm-local.ps1 stop` antes de cambiar de rama. Si un puerto o el propietario del proceso no coinciden, revisar los archivos de registro privados; no cerrar procesos ajenos ni forzar la identificación. No invocar los módulos internos directamente.
 
+## Captación de clientes · MVP
+
+`npm run dev` también arranca el motor en `127.0.0.1:45438` con `python.exe` (probado en 3.12). Se consulta desde el CRM, con el usuario administrador local y la misma sesión. No expongas estos puertos. El motor usa una clave interna en `.crm-local` y no recibe las cookies del CRM. Si falta Python o el puerto está ocupado, el CRM puede seguir funcionando. Comprueba `npm run dev:status`. Tras solucionar la causa, `npm run dev` puede iniciar el motor faltante con el CRM encendido.
+
+1. Entra en **Captación de clientes**, debajo de **Inicio**. Abrir la vista comprueba el estado local sin consultar fuentes externas.
+2. Pulsa **Buscar clientes**. WordPress Jobs aporta tres canales RSS. La segunda fuente consulta convocatorias públicas de una organización privada mediante una colección de WordPress configurada en `experiments/radar-mvp/fuente.json`. El archivo es local y opcional; después de modificarlo reinicia con `npm run dev:clean`. No compartas el archivo ni las capturas.
+3. Despliega **Actividad del analizador** para revisar cada canal. Los duplicados se cuentan por enlace, aparte de los descartes. **Detener** interrumpe la espera del navegador y evita la siguiente consulta; el servidor puede terminar la lectura pública ya enviada.
+4. Al terminar, usa **Abrir** para contrastar el original y **Pendiente** para confirmar o descartar. La ubicación y el servicio iniciales son indicios; en convocatorias el texto se obtiene del enlace. No se verifican automáticamente contactos, vigencia, identidad ni duplicados publicados bajo otros enlaces. Las revisiones se pierden al salir, recargar o iniciar otra búsqueda. No se crean prospectos ni se envían mensajes.
+
+Prueba opcional y explícita: `python -X utf8 scripts/local/radar-browser.py --live` requiere ambas fuentes configuradas, Playwright y Chromium. Consulta fuentes reales y guarda capturas locales en `docs/radar/capturas-1c1/`. La variante `--offline` comprueba el resto del CRM cuando el motor está caído. Ninguna forma parte del arranque.
+
 ## Regresión aislada
 
-Con el clúster ya inicializado y los tres servicios detenidos, ejecutar `.\scripts\crm-local.ps1 qa`. Requiere `python` con Playwright para Python y Chromium ya disponibles (probado con Python 3.12 y Playwright 1.66). No usar el CRM en paralelo.
+Con el clúster ya inicializado y los servicios detenidos, ejecutar `.\scripts\crm-local.ps1 qa`. Requiere `python` con Playwright para Python y Chromium ya disponibles (probado con Python 3.12 y Playwright 1.66). No usar el CRM en paralelo. Esta prueba no habilita el radar.
 
 Cada pasada crea una base vacía con nombre aleatorio, aplica las migraciones y carga los ejemplos allí. Ejecuta el navegador y los servidores en UTC, mide la lista antes de las escrituras, prueba los flujos HTTP y restaura una copia en una segunda base. Comprueba también compilación, tipos, lint, Prisma y Jest. Al salir elimina las bases temporales propias y detiene los servicios. La base de revisión se conserva. La evidencia de navegador en `.crm-local/capturas-qa/` se reemplaza en cada pasada; los respaldos y registros privados se conservan en `.crm-local/`.

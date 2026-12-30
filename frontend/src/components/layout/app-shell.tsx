@@ -10,7 +10,7 @@ import { fetchCurrentUser } from '../../lib/api/auth';
 import { ApiError } from '../../lib/api/client';
 
 const anonymousDisplayUser = { name: null, email: 'Usuario' };
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, radar }: { children: React.ReactNode; radar: boolean }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const rejectingSession = useRef(false);
@@ -66,12 +66,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--background)]">
       <div className={`relative z-30 hidden shrink-0 overflow-visible transition-[width] duration-200 lg:block ${collapsed ? 'w-[80px]' : 'w-[248px]'}`}>
-        <AppSidebar collapsed={collapsed} onToggle={toggleSidebar} user={user} />
+        <AppSidebar radar={radar} collapsed={collapsed} onToggle={toggleSidebar} user={user} />
       </div>
       {mobileOpen && (
         <div className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden" role="presentation" onClick={() => setMobileOpen(false)}>
           <div className="h-full w-[min(84vw,320px)]" role="dialog" aria-label="Menú de navegación" onClick={(event) => event.stopPropagation()}>
-            <AppSidebar onNavigate={() => setMobileOpen(false)} user={user} />
+            <AppSidebar radar={radar} onNavigate={() => setMobileOpen(false)} user={user} />
           </div>
         </div>
       )}

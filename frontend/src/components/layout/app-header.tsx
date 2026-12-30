@@ -8,7 +8,7 @@ import { NotificationBell } from '../notifications/notification-bell';
 
 export function AppHeader({ user, onMenu }: { user: { name: string | null; email: string }; onMenu: () => void }) {
   const pathname = usePathname();
-  const title = pathname.startsWith('/leads') ? 'Prospectos' : pathname.startsWith('/clientes') ? 'Clientes' : pathname.startsWith('/notificaciones') ? 'Notificaciones' : pathname.startsWith('/usuarios') ? 'Usuarios' : pathname.startsWith('/recordatorios') ? 'Recordatorios' : 'Inicio';
+  const title = pathname === '/captacion' ? 'Captación de clientes' : pathname.startsWith('/leads') ? 'Prospectos' : pathname.startsWith('/clientes') ? 'Clientes' : pathname.startsWith('/notificaciones') ? 'Notificaciones' : pathname.startsWith('/usuarios') ? 'Usuarios' : pathname.startsWith('/recordatorios') ? 'Recordatorios' : 'Inicio';
 
   return (
     <header className="flex min-h-[76px] items-center justify-between gap-1 sm:gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-2 sm:px-10">

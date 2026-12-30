@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { Bell, Building2, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings, Users } from 'lucide-react';
+import { Bell, Building2, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Radar, Settings, Users } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Brand } from '../brand';
 
 const links = [
   { href: '/dashboard', label: 'Inicio', Icon: LayoutDashboard },
+  { href: '/captacion', label: 'Captación de clientes', Icon: Radar },
   { href: '/leads', label: 'Prospectos', Icon: Users },
   { href: '/clientes', label: 'Clientes', Icon: Building2 },
   { href: '/recordatorios', label: 'Recordatorios', Icon: Bell },
@@ -21,11 +22,13 @@ export function AppSidebar({
   collapsed = false,
   onToggle,
   user,
+  radar,
 }: {
   onNavigate?: () => void;
   collapsed?: boolean;
   onToggle?: () => void;
   user?: User;
+  radar: boolean;
 }) {
   const pathname = usePathname();
 
@@ -55,6 +58,8 @@ export function AppSidebar({
 
       <nav id="crm-primary-navigation" aria-label="Navegación principal" className="space-y-1 px-3 py-6">
         {links.map(({ href, label, Icon }) => {
+          const experimental = href === '/captacion';
+          if (experimental && (!radar || user?.role !== 'ADMIN')) return null;
           const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
           return (
             <Link
@@ -65,8 +70,8 @@ export function AppSidebar({
               aria-label={collapsed ? label : undefined}
               className={`group relative flex min-h-11 items-center rounded-lg text-[15px] transition-colors ${collapsed ? 'justify-center px-0' : 'gap-3 px-3'} ${active ? 'bg-blue-500/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
             >
-              <Icon size={19} strokeWidth={active ? 2.2 : 1.9} />
-              {!collapsed && label}
+              <Icon className="shrink-0" size={19} strokeWidth={active ? 2.2 : 1.9} />
+              {!collapsed && (experimental ? <span className="flex flex-1 items-center justify-between gap-1 text-sm">{label}<span className="rounded bg-blue-400/15 px-1 py-0.5 text-[10px] font-semibold text-blue-200">MVP</span></span> : label)}
               {collapsed && (
                 <span role="tooltip" className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-lg bg-slate-950 px-3 py-2 text-sm font-medium text-white shadow-lg group-hover:block group-focus-visible:block">
                   {label}

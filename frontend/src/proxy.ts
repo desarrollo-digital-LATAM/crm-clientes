@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const protectedPaths = [
   '/dashboard',
+  '/captacion',
   '/leads',
   '/clientes',
   '/recordatorios',
@@ -64,5 +65,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/login', '/dashboard/:path*', '/leads/:path*', '/clientes/:path*', '/recordatorios/:path*', '/notificaciones/:path*', '/usuarios/:path*'],
+  matcher: ['/login', '/dashboard/:path*', '/captacion/:path*', '/leads/:path*', '/clientes/:path*', '/recordatorios/:path*', '/notificaciones/:path*', '/usuarios/:path*'],
 };

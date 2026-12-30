@@ -14,7 +14,8 @@ const qa = process.argv[2] === 'qa';
 const db = qa ? `crm_qa_${randomBytes(8).toString('hex')}` : 'crm_synthetic';
 let created = false;
 const pgPort = 45432;
-const ports = { backend: 45431, frontend: 45430 };
+const apps = ['backend', 'frontend'];
+const ports = { backend: 45431, frontend: 45430, radar: 45438 };
 const url = name => `http://${host}:${ports[name]}`;
 const action = process.argv[2];
 const log = text => fs.appendFileSync(file('operations.log'), `${new Date().toISOString()} ${text}\n`);
@@ -178,7 +179,13 @@ async function reset() {
   if (!qa) fs.writeFileSync(file('seeded'), cluster);
 }
 
-const entry = name => path.join(root, name, name === 'backend' ? 'dist/main.js' : 'node_modules/next/dist/bin/next');
+const entry = name => name === 'radar' ? path.join(root,'experiments/radar-mvp/radar.py')
+  : path.join(root, name, name === 'backend' ? 'dist/main.js' : 'node_modules/next/dist/bin/next');
+function radarKey() {
+  const secret = read('radar-key');
+  check(/^[a-f0-9]{48}$/.test(secret), 'Clave del radar local invalida.');
+  return secret;
+}
 function owner(name, mode) {
   const state = `${name}.json`;
   if (!fs.existsSync(file(state))) return false;
@@ -198,6 +205,11 @@ function inspect(name, pid, stamp, mode) {
 }
 async function health(name) {
   try {
+    if (name === 'radar') {
+      const res = await fetch(url(name) + '/estado', { headers:{authorization:`Bearer ${radarKey()}`},
+        redirect:'error', signal:AbortSignal.timeout(1500) });
+      return res.ok && (await res.json()).ready === true;
+    }
     const res = await fetch(url(name) + (name === 'backend' ? '/api/auth/me' : '/login'),
       { redirect:'error', headers:{ connection:'close' }, signal:AbortSignal.timeout(7000) });
     await res.body?.cancel();
@@ -211,26 +223,51 @@ async function health(name) {
 }
 async function launch(name) {
   const args = [entry(name)];
-  const vars = appEnv(name);
+  const radar = name === 'radar';
+  const vars = radar ? { CRM_RADAR_KEY:radarKey() } : appEnv(name);
   if (name === 'frontend') {
     args.push('start','-H',host,'-p',String(ports[name]));
     // Only the verified loopback process gets the synthetic login, never the build.
     const [email, password] = demoAccess();
     Object.assign(vars, { CRM_LOCAL_ONLY:'1', CRM_DEMO_EMAIL:email, CRM_DEMO_PASSWORD:password });
+    if (!qa) {
+      vars.CRM_RADAR_LOCAL = '1';
+      try { vars.CRM_RADAR_KEY = radarKey(); } catch { log('Radar sin clave local.'); }
+    }
   }
   const fd = fs.openSync(file(`${name}.log`),'a');
-  const child = spawn(process.execPath,args,{cwd:path.join(root,name),env:{...env,...vars},
+  const child = spawn(radar ? 'python.exe' : process.execPath,args,{cwd:radar ? path.dirname(entry(name)) : path.join(root,name),env:{...env,...vars},
     detached:true,windowsHide:true,stdio:['ignore',fd,fd]});
   fs.closeSync(fd);
+  child.on('error', error => log(`${name}: ${error.code}`));
+  check(child.pid, `No arranco ${name}.`);
   child.unref();
   const stamp = inspect(name,child.pid);
   check(stamp, `No arranco ${name}. Revisa .crm-local/${name}.log.`);
   save(`${name}.json`,JSON.stringify({pid:child.pid,stamp}));
-  for (let i=0; i<60 && child.exitCode === null; i++) {
+  for (let i=0; i<(radar ? 8 : 60) && child.exitCode === null; i++) {
     if (await health(name) && owner(name,'listener')) return;
     await delay(500);
   }
   throw new LocalError(`No responde ${name}. Revisa .crm-local/${name}.log.`);
+}
+
+async function optionalRadar(mode) {
+  try {
+    if (mode === 'stop') return owner('radar','stop');
+    if (mode === 'start' && !owner('radar')) {
+      if (!fs.existsSync(file('radar-key'))) save('radar-key',token());
+      check(await free(ports.radar), 'Puerto del radar ocupado.');
+      await launch('radar');
+    }
+    if (mode === 'status') {
+      const active = owner('radar','listener') && await health('radar');
+      console.log(`Radar MVP   ${active ? 'Activo' : 'Detenido'}`);
+    }
+  } catch (error) {
+    log(`Radar: ${error instanceof LocalError ? error.message : error.name}`);
+    console.warn('Radar MVP no disponible o sin verificar. Revisa .crm-local/operations.log.');
+  }
 }
 
 async function status() {
@@ -238,13 +275,14 @@ async function status() {
   if (key && fs.existsSync(file('data/postmaster.pid'))) { identity(); pg = true; }
   console.log(`PostgreSQL  ${pg ? 'Activo' : 'Detenido'}`);
   let up = Number(pg);
-  for (const name of Object.keys(ports)) {
+  for (const name of apps) {
     const running = owner(name,'listener');
     const ok = running && await health(name);
     console.log(`${name.padEnd(12)}${ok ? 'Activo' : running ? 'Sin respuesta' : 'Detenido'}`);
     up += Number(ok);
     if (running && !ok) process.exitCode = 1;
   }
+  if (!qa) await optionalRadar('status');
   if (up === 3) console.log(`CRM local   ${url('frontend')}/login`);
   if (up && up !== 3) process.exitCode = 1;
   console.log(up === 3 ? 'Listo para usar.' : process.exitCode ? 'Estado incompleto. Usa stop y luego start.' : 'CRM local detenido.');
@@ -256,6 +294,7 @@ async function main() {
   if (fs.existsSync(file('cluster.json'))) load();
   if (action === 'status') return status();
   if (action === 'stop') {
+    await optionalRadar('stop');
     for (const name of ['frontend','backend']) owner(name,'stop');
     if (key && fs.existsSync(file('data/postmaster.pid'))) {
       identity('postgres');
@@ -291,8 +330,11 @@ async function main() {
   }
   if (action === 'start') return prepare();
   async function prepare() {
-    if (owner('backend') || owner('frontend')) return status();
-    for (const port of Object.values(ports)) check(await free(port), `Puerto ${port} ocupado. No se cerro ningun proceso.`);
+    if (owner('backend') || owner('frontend')) {
+      if (!qa && owner('frontend') && owner('backend')) await optionalRadar('start');
+      return status();
+    }
+    for (const name of apps) check(await free(ports[name]), `Puerto ${ports[name]} ocupado. No se cerro ningun proceso.`);
     if (await free(pgPort)) {
       if (!key) { initialize(); load(); }
       check(fs.realpathSync.native(data).toLowerCase() === data.toLowerCase(), 'Datos redirigidos.');
@@ -311,6 +353,7 @@ async function main() {
     checkRouting();
     identity();
     await launch('backend');
+    if (!qa) await optionalRadar('start');
     await launch('frontend');
     return status();
   }
@@ -329,7 +372,7 @@ async function main() {
 }
 
 async function gates() {
-  for (const name of Object.keys(ports)) {
+  for (const name of apps) {
     for (const task of ['typecheck','lint']) npm(name, task);
   }
   npm('backend','prisma:validate');
