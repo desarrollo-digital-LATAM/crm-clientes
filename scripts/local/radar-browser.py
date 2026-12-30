@@ -6,8 +6,8 @@ from playwright.sync_api import sync_playwright
 
 
 base = "http://127.0.0.1:45430"
-shots = Path("docs/radar/capturas-1c1")
-shots.mkdir(exist_ok=True)
+shots = Path("docs/radar/capturas-1c2/solicitudes")
+shots.mkdir(exist_ok=True, parents=True)
 if not __debug__ or sys.argv[1:] not in (["--live"], ["--offline"]):
     raise SystemExit("Indica --live para consultar los canales o --offline para probar sin motor.")
 
@@ -19,7 +19,7 @@ def button(name):
 def capture(name):
     assert page.url == base + "/captacion"
     assert page.locator("main").evaluate("e => e.scrollWidth <= e.clientWidth")
-    assert page.locator("table").evaluate("e => e.scrollWidth <= e.parentNode.clientWidth")
+    assert page.locator("table:visible").evaluate("e => e.scrollWidth <= e.parentNode.clientWidth")
     page.screenshot(path=str(shots / f"{name}.png"))
 
 
@@ -39,13 +39,13 @@ with sync_playwright() as p:
     assert page.locator("main").evaluate("el => getComputedStyle(el).colorScheme") == "dark"
     button("Rellenar ambos campos").click()
     button("Iniciar sesión").click()
-    page.wait_for_url(base + "/dashboard")
+    page.wait_for_url(base + "/captacion")
     assert ctx.request.post(base + "/motor-local", headers={**headers, "Origin": "https://example.test"}).status == 403
     assert ctx.request.post(base + "/motor-local", headers={**headers, "X-Canal": "no-autorizado"}).status == 403
     button("Oscuro").click()
     page.locator("html.dark").wait_for(state="attached")
-    page.locator("aside:visible a[href='/captacion']").click()
-    page.wait_for_url(base + "/captacion")
+    button("Solicitudes").click()
+    channels = [c for c in channels if c != "negocios"]
     if "--offline" in sys.argv:
         page.get_by_text("Error de conexión", exact=True).wait_for()
         assert button("Buscar clientes").is_disabled()
@@ -69,7 +69,7 @@ with sync_playwright() as p:
         counts = list(map(int, page.locator("dl dd").all_text_contents()))
         print("Fuentes, publicaciones, únicas, duplicados, descartados, pendientes, verificadas:", counts)
         assert counts[0] == 2 and counts[1] > 0 and counts[1] == sum(counts[3:]) and counts[-1] == 0
-        assert page.locator("tbody tr").count() == counts[-2]
+        assert page.locator("table:visible tbody tr").count() == counts[-2]
         capture("02-resultados")
         page.locator("summary").click()
         page.locator("summary").scroll_into_view_if_needed()
@@ -88,7 +88,7 @@ with sync_playwright() as p:
             button("Pendiente").first.click()
             button("Descartar").click()
         page.get_by_text("Sin oportunidades para mostrar", exact=False).wait_for()
-        assert page.locator("tbody tr").count() == 0
+        assert page.locator("table:visible tbody tr").count() == 0
         assert int(page.locator("dl dd").nth(4).inner_text()) == counts[4] + counts[-2]
     for route, selector in (("leads", "tbody tr"), ("clientes", "tbody tr"), ("recordatorios", "main h1")):
         page.locator(f"aside:visible a[href='/{route}']").click()

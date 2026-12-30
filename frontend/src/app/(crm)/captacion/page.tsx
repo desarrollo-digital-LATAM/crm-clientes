@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import { radarAccess } from '../../../lib/radar-local';
-import { Analyzer } from './analyzer';
+import { Capture } from './capture';
 
 export default async function CaptacionPage() {
   if (await radarAccess() !== 200) notFound();
-  return <Analyzer />;
+  return <Capture />;
 }

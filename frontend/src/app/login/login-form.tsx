@@ -38,7 +38,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function LoginForm({ demo }: { demo?: Demo }) {
+export default function LoginForm({ demo, radar }: { demo?: Demo; radar: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -52,8 +52,8 @@ export default function LoginForm({ demo }: { demo?: Demo }) {
     setLoading(true);
 
     try {
-      await login(email.trim(), password);
-      router.replace('/dashboard');
+      const user = await login(email.trim(), password);
+      router.replace(radar && user.role === 'ADMIN' ? '/captacion' : '/dashboard');
       router.refresh();
     } catch (loginError) {
       if (loginError instanceof ApiError && loginError.status === 401) setError('Correo o contraseña incorrectos.');

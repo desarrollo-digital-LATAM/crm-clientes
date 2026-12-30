@@ -11,6 +11,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, build_opener
 from xml.etree import ElementTree
+import businesses
+import sqlite3
 
 ADDRESS = ("127.0.0.1", 45438)
 HOST = "%s:%s" % ADDRESS
@@ -151,10 +153,20 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(json.dumps({"ready": True, "privateSource": source_state}).encode())
 
     def do_POST(self):
-        if not self.authorized() or self.path not in FEEDS:
+        if not self.authorized() or self.path not in (*FEEDS, "/negocios"):
             return self.send_error(403)
         try:
-            result = {"rows": notices() if self.path == "/privada" else read_feed(self.path)}
+            if self.path == "/negocios":
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 32768:
+                    return self.send_error(400)
+                result = businesses.execute(json.loads(self.rfile.read(size)))
+            else:
+                result = {"rows": notices() if self.path == "/privada" else read_feed(self.path)}
+        except businesses.Invalid as error:
+            result = {"error": str(error)}
+        except sqlite3.Error:
+            result = {"error": "No se pudo acceder al archivo local de negocios. Vuelve a intentarlo."}
         except HTTPError as error:
             result = {"error": "HTTP %d" % error.code}
         except (OSError, ValueError, KeyError, TypeError, AttributeError, ElementTree.ParseError):

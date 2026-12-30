@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import LoginForm from './login-form';
+import { radarEnabled } from '../../lib/radar-local';
 
 export default async function LoginPage() {
   const request = await headers();
@@ -13,7 +14,7 @@ export default async function LoginPage() {
     && ['none', 'same-origin'].includes(request.get('sec-fetch-site') ?? 'none');
 
   if (local && email === 'admin@example.test' && password && /^[a-f0-9]{24}$/.test(password)) {
-    return <LoginForm demo={{ email, password }} />;
+    return <LoginForm demo={{ email, password }} radar={await radarEnabled()} />;
   }
-  return <LoginForm />;
+  return <LoginForm radar={await radarEnabled()} />;
 }
