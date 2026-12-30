@@ -131,6 +131,7 @@ export default function LeadDetailPage() {
     mutationFn: (payload: Partial<LeadPayload>) => updateLead(queryId, payload),
     onSuccess: async (lead) => {
       client.setQueryData(leadKeys.detail(queryId), lead);
+      await client.invalidateQueries({ queryKey: dashboardKeys.summary });
       await client.invalidateQueries({ queryKey: leadKeys.all });
       await client.invalidateQueries({
         queryKey: leadKeys.activities(queryId),
@@ -158,6 +159,7 @@ export default function LeadDetailPage() {
     mutationFn: () => convertLead(queryId),
     onSuccess: async (created) => {
       await Promise.all([
+        client.invalidateQueries({ queryKey: dashboardKeys.summary }),
         client.invalidateQueries({ queryKey: leadKeys.detail(queryId) }),
         client.invalidateQueries({ queryKey: leadKeys.all }),
         client.invalidateQueries({ queryKey: clientKeys.all }),
@@ -166,7 +168,6 @@ export default function LeadDetailPage() {
       client.setQueryData(clientKeys.detail(created.id), created);
       router.push(`/clientes/${created.id}`);
     },
-    onError: () => setConvertOpen(false),
   });
   const recommendationMutation = useMutation({
     mutationFn: ({
@@ -311,7 +312,7 @@ export default function LeadDetailPage() {
           </button>
         </div>
       </div>
-      {updateMutation.isError && (
+      {!editing && updateMutation.isError && (
         <p className="mt-4 text-sm text-[var(--danger)]">
           No pudimos actualizar el prospecto. Intenta nuevamente.
         </p>
@@ -519,7 +520,8 @@ export default function LeadDetailPage() {
         <LeadForm
           lead={lead}
           loading={updateMutation.isPending}
-          onClose={() => setEditing(false)}
+          error={updateMutation.error?.message}
+          onClose={() => { updateMutation.reset(); setEditing(false); }}
           onSubmit={(payload) => updateMutation.mutate(payload)}
         />
       )}
@@ -531,7 +533,7 @@ export default function LeadDetailPage() {
         />
       )}
       {convertOpen && (
-        <FormDialog labelledBy="convert-title" onClose={() => setConvertOpen(false)} className="h-dvh w-full items-center justify-center px-4">
+        <FormDialog labelledBy="convert-title" onClose={() => { convertMutation.reset(); setConvertOpen(false); }} className="h-dvh w-full items-center justify-center px-4">
     <div className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl max-h-[95dvh] overflow-y-auto">
             <h2 id="convert-title" className="text-lg font-semibold">
               ¿Convertir este prospecto en cliente?
@@ -541,9 +543,8 @@ export default function LeadDetailPage() {
               comercial.
             </p>
             {convertMutation.isError && (
-              <p className="mt-4 text-sm text-[var(--danger)]">
-                No pudimos convertir este prospecto. Verifica que esté Ganado y que
-                no haya sido convertido antes.
+              <p role="alert" className="mt-4 text-sm text-[var(--danger)]">
+                {convertMutation.error.message}
               </p>
             )}
             <div className="mt-6 flex justify-end gap-3">

@@ -75,8 +75,6 @@ export default function LeadsPage() {
         queryClient.invalidateQueries({ queryKey: dashboardKeys.summary }),
       ]);
     },
-    onError: () =>
-      setNotice("No pudimos conectar con el servidor. Intenta nuevamente."),
   });
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: Lead["status"] }) =>
@@ -315,7 +313,9 @@ export default function LeadsPage() {
       {formOpen && (
         <LeadForm
           lead={editing}
+          error={mutation.error?.message}
           onClose={() => {
+            mutation.reset();
             setFormOpen(false);
             setEditing(undefined);
           }}

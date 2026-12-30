@@ -19,7 +19,7 @@ function toValues(lead?: Lead): LeadFormValues {
   return { name: lead.name, company: lead.company || '', email: lead.email || '', phone: lead.phone || '', serviceInterest: lead.serviceInterest || '', source: lead.source || 'MANUAL', status: lead.status, estimatedBudget: lead.estimatedBudget || '', nextFollowUpAt: lead.nextFollowUpAt ? limaInput(lead.nextFollowUpAt) : '', notes: lead.notes || '' };
 }
 
-export function LeadForm({ lead, onClose, onSubmit, loading }: { lead?: Lead; onClose: () => void; onSubmit: (payload: LeadPayload) => void; loading: boolean }) {
+export function LeadForm({ lead, onClose, onSubmit, loading, error }: { lead?: Lead; onClose: () => void; onSubmit: (payload: LeadPayload) => void; loading: boolean; error?: string }) {
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<LeadFormValues>({ resolver: zodResolver(lead ? editLeadFormSchema : newLeadFormSchema), defaultValues: toValues(lead) });
   const [customSource, setCustomSource] = useState(Boolean(lead && !sources.has(lead.source)));
   function submit(values: LeadFormValues) {
@@ -66,6 +66,7 @@ export function LeadForm({ lead, onClose, onSubmit, loading }: { lead?: Lead; on
           <label className="block text-sm font-medium">Notas<textarea {...register('notes')} rows={4} maxLength={LEAD_LIMITS.notes} className="mt-2 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none focus:border-[var(--primary)]" />{errors.notes && <span className="mt-1 block text-sm text-[var(--danger)]">{errors.notes.message}</span>}</label>
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-[var(--border)] px-4 py-3">
+            {error && <p role="alert" className="w-full text-sm text-[var(--danger)]">{error}</p>}
             <button type="button" data-dismiss className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--muted)]">Cancelar</button>
             <button type="submit" disabled={loading} className="h-10 rounded-lg bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:opacity-60">{loading ? 'Guardando...' : lead ? 'Guardar cambios' : 'Crear prospecto'}</button>
           </div>
