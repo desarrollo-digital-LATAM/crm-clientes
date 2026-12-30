@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { QueryClientsDto } from './dto/query-clients.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { NotificationsService } from '../notifications/notifications.service';
+import { lockLead } from '../leads/lock-lead';
 
 const sourceLeadSelect = { id: true, status: true, source: true, createdAt: true } as const;
 const clientInclude = { sourceLead: { select: sourceLeadSelect } } as const;
@@ -43,12 +44,12 @@ export class ClientsService {
   }
 
   async convertLead(leadId: string, currentUser: AuthenticatedUser) {
-    const lead = await this.prisma.lead.findUnique({ where: { id: leadId }, select: { id: true, name: true, company: true, email: true, phone: true, status: true } });
-    if (!lead) throw new NotFoundException('Lead no encontrado.');
-    if (lead.status !== LeadStatus.WON) throw new ConflictException('El lead debe estar en estado Ganado antes de convertirse en cliente.');
-
     try {
       const client = await this.prisma.$transaction(async (tx) => {
+        await lockLead(tx, leadId);
+        const lead = await tx.lead.findUnique({ where: { id: leadId } });
+        if (!lead) throw new NotFoundException('Lead no encontrado.');
+        if (lead.status !== LeadStatus.WON) throw new ConflictException('El lead debe estar en estado Ganado antes de convertirse en cliente.');
         const existing = await tx.client.findUnique({ where: { sourceLeadId: leadId } });
         if (existing) throw new ConflictException('Este lead ya fue convertido en cliente.');
         const client = await tx.client.create({ data: { name: lead.name, company: lead.company, email: lead.email, phone: lead.phone, notes: null, sourceLeadId: lead.id }, include: clientInclude });

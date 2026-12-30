@@ -7,6 +7,7 @@ import { CreatePublicLeadDto } from './dto/public-lead.dto';
 import { QueryLeadsDto } from './dto/query-leads.dto';
 import { CreateLeadActivityDto } from './dto/activity.dto';
 import { NotificationsService } from '../notifications/notifications.service';
+import { lockLead } from './lock-lead';
 
 const assignedUserSelect = { id: true, name: true, email: true } as const;
 const leadInclude = { assignedUser: { select: assignedUserSelect }, client: { select: { id: true } } } as const;
@@ -113,12 +114,6 @@ export class LeadsService {
   }
 
   async update(id: string, dto: UpdateLeadDto, currentUser: AuthenticatedUser) {
-    const current = await this.prisma.lead.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('Lead no encontrado.');
-
-    const email = dto.email === undefined ? current.email : dto.email;
-    const phone = dto.phone === undefined ? current.phone : dto.phone;
-    if (!email && !phone) throw new BadRequestException('El lead debe conservar un correo electrónico o un teléfono.');
     if (dto.assignedUserId) await this.ensureAssignedUser(dto.assignedUserId);
 
     const data: Prisma.LeadUpdateInput = {
@@ -141,15 +136,24 @@ export class LeadsService {
           : undefined,
     };
     const nextStatus = dto.status;
-    const lead = nextStatus !== undefined && nextStatus !== current.status
-      ? await this.prisma.$transaction(async (tx) => {
-        const updated = await tx.lead.update({ where: { id }, data, include: leadInclude });
+    const { lead, current } = await this.prisma.$transaction(async (tx) => {
+      await lockLead(tx, id);
+      const current = await tx.lead.findUnique({ where: { id }, include: leadInclude });
+      if (!current) throw new NotFoundException('Lead no encontrado.');
+      if (current.client && nextStatus !== undefined && nextStatus !== LeadStatus.WON) {
+        throw new ConflictException('Un prospecto convertido debe conservar el estado Ganado.');
+      }
+      const email = dto.email === undefined ? current.email : dto.email;
+      const phone = dto.phone === undefined ? current.phone : dto.phone;
+      if (!email && !phone) throw new BadRequestException('El lead debe conservar un correo electrónico o un teléfono.');
+      const lead = await tx.lead.update({ where: { id }, data, include: leadInclude });
+      if (nextStatus !== undefined && nextStatus !== current.status) {
         await tx.leadActivity.create({
           data: { leadId: id, userId: currentUser.id, type: ActivityType.STATUS_CHANGE, description: `Estado cambiado de ${this.statusLabel(current.status)} a ${this.statusLabel(nextStatus)}` },
         });
-        return updated;
-      })
-      : await this.prisma.lead.update({ where: { id }, data, include: leadInclude });
+      }
+      return { lead, current };
+    });
     if (dto.assignedUserId && dto.assignedUserId !== current.assignedUserId) {
       await this.notifySafely({ userId: dto.assignedUserId, type: 'LEAD_ASSIGNED', title: 'Te asignaron un Lead', message: `${lead.name} requiere tu atención.`, href: `/leads/${lead.id}`, dedupeKey: `LEAD_ASSIGNED:${lead.id}:${dto.assignedUserId}` });
     }

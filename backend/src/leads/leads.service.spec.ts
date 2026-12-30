@@ -17,6 +17,7 @@ const lead = {
 
 function createService() {
   const prisma = {
+    $queryRaw: jest.fn(),
     user: { findUnique: jest.fn().mockResolvedValue({ id: user.id }) },
     lead: {
       create: jest.fn().mockResolvedValue(lead),
@@ -33,6 +34,14 @@ function createService() {
 }
 
 describe('LeadsService', () => {
+  it('keeps a converted lead won and does not log a rejected change', async () => {
+    const { service, prisma } = createService();
+    (prisma.lead.findUnique as jest.Mock).mockResolvedValue({ ...lead, status: LeadStatus.WON, client: { id: 'client' } });
+    await expect(service.update(lead.id, { status: LeadStatus.LOST }, user)).rejects.toMatchObject({ status: 409 });
+    expect(prisma.lead.update).not.toHaveBeenCalled();
+    expect(prisma.leadActivity.create).not.toHaveBeenCalled();
+  });
+
   it.each(['Recomendación encontrada en Facebook', undefined])('keeps website attribution with detail %s', async (sourceDetail) => {
     const { service, prisma } = createService();
     const result = await new PublicLeadsController(service).create({ name: 'Ana', email: 'ana@example.test', sourceDetail });

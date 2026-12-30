@@ -11,6 +11,7 @@ const client = { id: 'client-id', name: lead.name, company: lead.company, email:
 
 function createService() {
   const prisma = {
+    $queryRaw: jest.fn(),
     lead: { findUnique: jest.fn().mockResolvedValue(lead) },
     client: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue(client), findMany: jest.fn().mockResolvedValue([client]), count: jest.fn().mockResolvedValue(1), update: jest.fn().mockResolvedValue(client) },
     leadActivity: { create: jest.fn().mockResolvedValue({}) },
