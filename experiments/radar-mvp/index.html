@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es-PE">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Comercial MVP 0.1</title>
+<style>
+body{font:16px/1.5 system-ui;color:#1a3046;margin:4vh auto;padding:0 4vw;max-width:1120px}
+button,input{font:inherit;padding:.45em .75em}button{cursor:pointer}button:disabled{cursor:default}
+#run{background:#1457a1;border:2px solid #1457a1;color:white;border-radius:4px}#run:disabled{opacity:.65}
+section{background:#eff5fa;padding:1em;margin:1em 0}h1,h2{line-height:1.2;margin-bottom:.3em}h2{font-size:1.2em}
+table{width:100%;border-collapse:collapse}td,th{padding:.6em;text-align:left;vertical-align:top;border-bottom:1px solid #c4d4e1}
+.scroll{overflow:auto}a{color:#004f99}label,input{display:block}input{max-width:75%}
+</style>
+<main data-extra="0">
+<h1>Radar Comercial MVP 0.1</h1>
+<p>Perú · Últimas 168 horas · Máximo 5 oportunidades · Hora de Lima</p>
+<button id="run">Buscar clientes</button> <button id="stop" disabled>Detener</button>
+<section>
+<strong role="status" id="state">Sin iniciar</strong> · <span id="seconds">0 s</span>
+<p id="stats">0 de 5 confirmadas</p>
+<div id="feeds">WordPress Jobs · RSS general, desarrollo y diseño</div>
+</section>
+<h2>Oportunidades verificadas</h2>
+<div class="scroll"><table><thead><tr><th>N.º</th><th>Solicitud y servicio</th><th>Ubicación y evidencia</th><th>Publicación</th><th>Canal y presupuesto</th><th>Validación</th></tr></thead>
+<tbody id="results"></tbody></table></div>
+<p id="empty">Sin oportunidades verificadas.</p>
+<h2>Pendientes de revisión</h2>
+<p>Una mención de Perú solo sirve como indicio. Abre la publicación y verifica el encargo antes de aceptarlo.</p>
+<div id="pending"></div>
+<h2>Descartes</h2><div id="excluded">Sin datos</div>
+<p><small>Solo esta pestaña conserva la revisión. No se envían propuestas ni se guardan contactos.</small></p>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const sources = [['general','WordPress Jobs · General'],['desarrollo','WordPress Jobs · Desarrollo'],['diseno','WordPress Jobs · Diseño']];
+if (document.querySelector('main').dataset.extra === '1') {
+  sources.push(['privada','Convocatorias privadas · Perú']);
+  el('feeds').append(' · Convocatorias privadas de Perú');
+}
+const previous = new Set();
+const lima = new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'short'});
+let controller, seen, pending, accepted, excluded, total, duplicates, recent, day, repeats;
+function node(tag, text) {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  return n;
+}
+function link(row) {
+  const a = node('a',row.title);
+  a.href = row.url + '/'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return a;
+}
+function dateText(row) {
+  return `${lima.format(new Date(row.date))} · hace ${Math.floor(row.age/3600)} h`;
+}
+function stats() {
+  el('stats').textContent = `Confirmadas: ${accepted} de 5 · Pendientes: ${pending.length} · Entradas: ${total} · Enlaces únicos: ${seen.size} · Duplicadas: ${duplicates} · Vistas antes: ${repeats} · En 7 días: ${recent} · En 24 h: ${day}`;
+  el('empty').hidden = accepted > 0;
+  el('excluded').textContent = Object.entries(excluded).map(([reason,n])=>`${reason}: ${n}`).join(' · ') || 'Ninguno';
+}
+function discard(reason) {
+  excluded[reason] = (excluded[reason] || 0) + 1;
+}
+function review() {
+  const box = el('pending');
+  box.replaceChildren();
+  stats();
+  if (accepted === 5) {
+    el('state').textContent = 'Límite de cinco alcanzado';
+    return;
+  }
+  const row = pending[0];
+  if (!row) return;
+  const form = document.createElement('form');
+  form.append(link(row), node('p',`${row.platform} · ${dateText(row)} · Indicio: ${row.hint} · Confianza baja`));
+  const fields = ['Servicio solicitado','Ciudad o distrito si consta','Evidencia peruana del comprador','Canal habilitado (sin datos personales)','Presupuesto si consta'];
+  const inputs = fields.map((text,i)=>{
+    const label = node('label',text);
+    const input = document.createElement('input');
+    input.required = i!==1 && i!==4;
+    input.pattern = '.*\\S.*';
+    input.maxLength = 130;
+    if (i===0 && row.method==='RSS') input.value = row.service;
+    label.append(input); form.append(label); return input;
+  });
+  const check = document.createElement('input');
+  check.type = 'checkbox'; check.required = true;
+  const label = node('label','Verifiqué el original: compra privada en Perú, dentro del plazo, vigente, única y con canal de propuesta.');
+  label.prepend(check);
+  const reject = node('button','Descartar'); reject.type = 'button';
+  reject.onclick = ()=>{discard('Revisión manual');pending.shift();review()};
+  form.append(label,node('button','Confirmar'),reject);
+  form.onsubmit = event=>{
+    event.preventDefault();
+    row.age = (Date.now()-Date.parse(row.date))/1000;
+    if (row.age>604800 || row.age<0) discard('Fuera de plazo');
+    else {
+      const [service,city,evidence,reply,price] = inputs.map(input=>input.value.trim());
+      const tr = el('results').insertRow();
+      tr.insertCell().textContent = ++accepted;
+      tr.insertCell().append(link(row),node('p',service));
+      tr.insertCell().textContent = `${city || 'Sin ciudad'} · ${evidence}`;
+      tr.insertCell().textContent = row.platform + ' · ' + dateText(row);
+      tr.insertCell().textContent = `${reply} · ${price || 'Sin presupuesto indicado'}`;
+      tr.insertCell().textContent = row.method + ' + revisión manual · Alta · Solicitud privada vigente con canal de propuesta';
+    }
+    pending.shift(); review();
+  };
+  box.append(form);
+}
+el('stop').onclick = ()=>controller.abort();
+el('run').onclick = async ()=>{
+  controller = new AbortController();
+  seen = new Set(); pending = []; excluded = {};
+  total = duplicates = repeats = recent = day = accepted = 0;
+  el('run').disabled = true; el('stop').disabled = false;
+  for (const id of ['feeds','pending','results']) el(id).replaceChildren();
+  stats();
+  const start = performance.now();
+  const tick = ()=>el('seconds').textContent = ((performance.now()-start)/1000).toFixed(2)+' s';
+  const timer = setInterval(tick,100);
+  let failures = 0;
+  try {
+    for (const [key,name] of sources) {
+      if (controller.signal.aborted) break;
+      el('state').textContent = 'Consultando ' + name;
+      try {
+        const response = await fetch('/'+key,{method:'POST',headers:{'X-Radar':'1'},signal:controller.signal});
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        for (const row of data.rows) {
+          total++;
+          if (!row.url) {discard(row.reason); continue}
+          if (seen.has(row.url)) {duplicates++;continue}
+          seen.add(row.url);
+          if (previous.has(row.url)) repeats++;
+          if (row.date) {recent++;if(row.age<=86400) day++}
+          if (row.reason) discard(row.reason);
+          else pending.push({...row, platform:key==='privada'?row.hint:'WordPress Jobs', method:key==='privada'?'API pública':'RSS'});
+        }
+        el('feeds').append(node('div',`${name}: ${data.rows.length} ${data.rows.length===1?'entrada':'entradas'}`));
+        stats();
+      } catch (error) {
+        if (controller.signal.aborted) break;
+        failures++;
+        el('feeds').append(node('div',`${name}: ${error.message}`));
+      }
+    }
+  } finally {
+    clearInterval(timer); tick();
+    for (const url of seen) previous.add(url);
+    el('state').textContent = controller.signal.aborted?'Detenida':failures?`Finalizada con ${failures} errores`:'Canales agotados';
+    el('stop').disabled = true; el('run').disabled = false;
+    pending.sort((a,b)=>a.age-b.age);
+    review();
+  }
+};
+</script>
+</html>
