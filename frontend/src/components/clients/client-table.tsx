@@ -5,7 +5,7 @@ import { Eye, ExternalLink, MoreHorizontal, Pencil, ChevronLeft, ChevronRight } 
 import Link from 'next/link';
 import type { Client } from '../../types/clients';
 
-const dateFormatter = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+const dateFormatter = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hourCycle: 'h23', day: '2-digit', month: 'short', year: 'numeric' });
 function date(value: string) { return dateFormatter.format(new Date(value)); }
 
 export function ClientTable({ clients, page, totalPages, total, onPage, onEdit }: { clients: Client[]; page: number; totalPages: number; total: number; onPage: (page: number) => void; onEdit: (client: Client) => void }) {

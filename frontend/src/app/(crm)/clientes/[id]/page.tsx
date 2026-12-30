@@ -14,7 +14,7 @@ import {
 import { ApiError } from "../../../../lib/api/client";
 import type { ClientPayload } from "../../../../types/clients";
 
-const dateFormatter = new Intl.DateTimeFormat("es-PE", {
+const dateFormatter = new Intl.DateTimeFormat("es-PE", { timeZone: 'America/Lima', hourCycle: 'h23',
   day: "2-digit",
   month: "long",
   year: "numeric",

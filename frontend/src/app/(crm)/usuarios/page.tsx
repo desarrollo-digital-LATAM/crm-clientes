@@ -9,7 +9,7 @@ import { changeUserPassword, createUser, fetchUsers, updateUser } from '../../..
 import { PasswordForm, UserForm } from '../../../components/users/user-form';
 import type { ManagedUser } from '../../../types/users';
 
-const dateFormatter = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+const dateFormatter = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hourCycle: 'h23', day: '2-digit', month: 'short', year: 'numeric' });
 
 export default function UsersPage() {
   const queryClient = useQueryClient();

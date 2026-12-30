@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { limaDay } from '../commercial-time';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateReminderDto, UpdateReminderDto } from './dto/reminder.dto';
@@ -12,17 +13,16 @@ export class RemindersService {
 
   async findAll(query: QueryRemindersDto, userId: string) {
     const now = new Date();
-    const dayStart = new Date(now.toLocaleString('en-US', { timeZone: 'America/Lima' }));
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
+    const { end: dayEnd } = limaDay(now);
     const where: Prisma.ReminderWhereInput = { userId };
     if (query.leadId) where.leadId = query.leadId;
     if (query.status === 'pending') where.completedAt = null;
     if (query.status === 'completed') where.completedAt = { not: null };
-    if (query.range === 'today') where.dueAt = { gte: dayStart, lt: dayEnd };
+    if (query.range && query.status === 'completed') return [];
+    if (query.range) where.completedAt = null;
+    if (query.range === 'today') where.dueAt = { gte: now, lt: dayEnd };
     if (query.range === 'upcoming') where.dueAt = { gte: dayEnd };
-    if (query.range === 'overdue') { where.dueAt = { lt: now }; where.completedAt = null; }
+    if (query.range === 'overdue') where.dueAt = { lt: now };
     return this.prisma.reminder.findMany({ where, include: reminderInclude, orderBy: [{ completedAt: 'asc' }, { dueAt: 'asc' }] });
   }
 

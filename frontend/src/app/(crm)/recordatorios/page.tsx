@@ -99,7 +99,7 @@ export default function RemindersPage() {
             Recordatorios
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            Organiza tus próximas acciones comerciales.
+            Organiza tus próximas acciones comerciales. Horario de Lima.
           </p>
         </div>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:max-w-2xl">
@@ -117,7 +117,7 @@ export default function RemindersPage() {
             }}
           />
           <input
-            aria-label="Fecha y hora"
+            aria-label="Fecha y hora (Lima)"
             type="datetime-local"
             value={form.dueAt}
             onChange={(event) =>
@@ -215,7 +215,7 @@ export default function RemindersPage() {
                 </p>
                 <p className="mt-1 text-xs text-[var(--muted-foreground)]">
                   {reminder.lead ? `${reminder.lead.name} · ` : ""}
-                  {new Intl.DateTimeFormat("es-PE", {
+                  {new Intl.DateTimeFormat("es-PE", { timeZone: 'America/Lima', hourCycle: 'h23',
                     dateStyle: "medium",
                     timeStyle: "short",
                   }).format(new Date(reminder.dueAt))}

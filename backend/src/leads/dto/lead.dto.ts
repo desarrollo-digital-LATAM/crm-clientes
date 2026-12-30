@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import { IsDate, IsEmail, IsEnum, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, Validate, ValidateIf, ValidatorConstraint, type ValidationArguments, type ValidatorConstraintInterface } from 'class-validator';
 import { LeadStatus } from '@prisma/client';
+import { commercialInstant, limaDay } from '../../commercial-time';
 
 export const LEAD_LIMITS = {
   name: 100,
@@ -56,9 +57,7 @@ export class HasContactConstraint implements ValidatorConstraintInterface {
 export class IsTodayOrFutureConstraint implements ValidatorConstraintInterface {
   validate(value: unknown) {
     if (!(value instanceof Date) || Number.isNaN(value.getTime())) return false;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return value >= today;
+    return value >= limaDay(new Date()).start;
   }
 
   defaultMessage() {
@@ -128,13 +127,13 @@ export class CreateLeadDto {
   @MaxLength(LEAD_LIMITS.notes)
   notes?: string | null;
 
-  @Type(() => Date)
+  @Transform(commercialInstant)
   @IsOptional()
   @IsDate()
   @Validate(IsTodayOrFutureConstraint)
   nextFollowUpAt?: Date | null;
 
-  @Type(() => Date)
+  @Transform(commercialInstant)
   @IsOptional()
   @IsDate()
   lastContactAt?: Date | null;
@@ -207,12 +206,12 @@ export class UpdateLeadDto {
   @MaxLength(LEAD_LIMITS.notes)
   notes?: string | null;
 
-  @Type(() => Date)
+  @Transform(commercialInstant)
   @IsOptional()
   @IsDate()
   nextFollowUpAt?: Date | null;
 
-  @Type(() => Date)
+  @Transform(commercialInstant)
   @IsOptional()
   @IsDate()
   lastContactAt?: Date | null;

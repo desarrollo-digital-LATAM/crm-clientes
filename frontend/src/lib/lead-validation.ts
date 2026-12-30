@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { limaStart } from './commercial-time';
 import { LEAD_STATUSES } from '../types/leads';
 
 export const LEAD_LIMITS = {
@@ -35,7 +36,7 @@ const fields = z.object({
     const amount = Number(value);
     return Number.isFinite(amount) && amount <= LEAD_LIMITS.estimatedBudget;
   }, 'Ingresa un presupuesto válido con máximo 2 decimales.'),
-  nextFollowUpAt: z.string().refine((value) => !value || !Number.isNaN(new Date(value).getTime()), 'Ingresa una fecha válida.'),
+  nextFollowUpAt: z.string().refine((value) => !value || !Number.isNaN(Date.parse(`${value}-05:00`)), 'Ingresa una fecha válida.'),
   notes: z.string().trim().max(LEAD_LIMITS.notes, `Las notas no pueden superar ${LEAD_LIMITS.notes} caracteres.`),
 });
 
@@ -45,9 +46,7 @@ function withContactAndDateRules(allowPastFollowUp: boolean) {
       context.addIssue({ code: 'custom', path: ['email'], message: 'Debes indicar un correo o un teléfono.' });
     }
     if (!allowPastFollowUp && data.nextFollowUpAt) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (new Date(data.nextFollowUpAt) < today) {
+      if (data.nextFollowUpAt < limaStart()) {
         context.addIssue({ code: 'custom', path: ['nextFollowUpAt'], message: 'El próximo seguimiento debe ser hoy o una fecha futura.' });
       }
     }

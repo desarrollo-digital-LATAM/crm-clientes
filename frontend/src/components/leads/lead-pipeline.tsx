@@ -1,12 +1,13 @@
 'use client';
 
+import { followUpState } from '../../lib/commercial-time';
 import { DndContext, DragOverlay, PointerSensor, closestCorners, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { CalendarClock, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { LEAD_STATUSES, STATUS_META, type LeadStatus, type PipelineLead, type PipelineResponse } from '../../types/leads';
 
-const dateFormatter = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' });
+const dateFormatter = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hourCycle: 'h23', day: '2-digit', month: 'short' });
 
 export function LeadPipeline({ data, onMove }: { data: PipelineResponse; onMove: (id: string, status: LeadStatus, previousStatus: LeadStatus) => void }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -40,9 +41,11 @@ function LeadCard({ lead, overlay = false }: { lead: PipelineLead; overlay?: boo
     <p className="truncate text-[13px] font-semibold" title={lead.name}>{lead.name}</p>
     {lead.company && <p className="mt-1 truncate text-[13px] text-[var(--muted-foreground)]">{lead.company}</p>}
     {lead.serviceInterest && <p className="mt-2 truncate text-xs text-[var(--muted-foreground)]">{lead.serviceInterest}</p>}
-    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-xs text-[var(--muted-foreground)]"><span className={followUpClass(lead.nextFollowUpAt)}><CalendarClock size={13} />{formatFollowUp(lead.nextFollowUpAt)}</span><span className="flex min-w-0 items-center gap-1 truncate" title={lead.assignedUser?.email}><UserRound size={13} />{lead.assignedUser?.name || lead.assignedUser?.email || 'Sin asignar'}</span></div>
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-xs text-[var(--muted-foreground)]"><span className="flex items-center gap-1"><CalendarClock size={13} />{formatFollowUp(lead)}</span><span className="flex min-w-0 items-center gap-1 truncate" title={lead.assignedUser?.email}><UserRound size={13} />{lead.assignedUser?.name || lead.assignedUser?.email || 'Sin asignar'}</span></div>
   </Link>;
 }
 
-function formatFollowUp(value: string | null) { if (!value) return 'Sin seguimiento'; const date = new Date(value); const today = new Date(); today.setHours(0, 0, 0, 0); date.setHours(0, 0, 0, 0); if (date < today) return 'Vencido'; if (date.getTime() === today.getTime()) return 'Hoy'; return dateFormatter.format(date); }
-function followUpClass(value: string | null) { if (!value) return 'flex items-center gap-1'; const date = new Date(value); const today = new Date(); date.setHours(0, 0, 0, 0); today.setHours(0, 0, 0, 0); return `${date <= today ? 'text-[var(--warning)]' : 'text-[var(--muted-foreground)]'} flex items-center gap-1`; }
+function formatFollowUp(lead: PipelineLead) {
+  const state = followUpState(lead.nextFollowUpAt, lead.status);
+  return state === 'Próximo' && lead.nextFollowUpAt ? dateFormatter.format(new Date(lead.nextFollowUpAt)) : state;
+}

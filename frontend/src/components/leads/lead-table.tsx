@@ -1,5 +1,6 @@
 'use client';
 
+import { followUpState } from '../../lib/commercial-time';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { ChevronLeft, ChevronRight, Eye, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
@@ -7,10 +8,10 @@ import Link from 'next/link';
 import type { Lead } from '../../types/leads';
 import { STATUS_META } from '../../types/leads';
 
-const dateFormatter = new Intl.DateTimeFormat('es-PE', {
+const dateFormatter = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hourCycle: 'h23',
   day: '2-digit',
   month: 'short',
-  year: 'numeric',
+  hour: '2-digit', minute: '2-digit',
 });
 
 const columnWidths: Record<string, string> = {
@@ -35,17 +36,6 @@ function formatSource(value: string) {
   if (value === 'WEBSITE') return 'Sitio web';
   if (value === 'MANUAL') return 'Manual';
   return value;
-}
-
-function followUpState(value: string | null) {
-  if (!value) return null;
-  const followUp = new Date(value);
-  const today = new Date();
-  followUp.setHours(0, 0, 0, 0);
-  today.setHours(0, 0, 0, 0);
-  if (followUp < today) return 'overdue';
-  if (followUp.getTime() === today.getTime()) return 'today';
-  return null;
 }
 
 export function LeadTable({ leads, page, totalPages, total, onPage, onEdit, onStatus, onDelete }: { leads: Lead[]; page: number; totalPages: number; total: number; onPage: (page: number) => void; onEdit: (lead: Lead) => void; onStatus: (lead: Lead, status: Lead['status']) => void; onDelete: (lead: Lead) => void }) {
@@ -91,7 +81,7 @@ export function LeadTable({ leads, page, totalPages, total, onPage, onEdit, onSt
     {
       accessorKey: 'nextFollowUpAt',
       header: 'Seguimiento',
-      cell: ({ getValue }) => <FollowUp value={getValue<string | null>()} />,
+      cell: ({ row }) => <FollowUp lead={row.original} />,
     },
     {
       accessorKey: 'createdAt',
@@ -139,9 +129,12 @@ function TruncatedText({ value, muted = false, title }: { value: string | null; 
   return <span className={`block truncate ${muted ? 'text-[13px] text-[var(--muted-foreground)]' : ''}`} title={title || value || undefined}>{value || '—'}</span>;
 }
 
-function FollowUp({ value }: { value: string | null }) {
-  const state = followUpState(value);
-  return <div className="flex items-center gap-2 whitespace-nowrap text-[13px]"><span>{formatDate(value)}</span>{state && <span className={`h-2 w-2 shrink-0 rounded-full ${state === 'overdue' ? 'bg-[var(--danger)]' : 'bg-[var(--warning)]'}`} aria-label={state === 'overdue' ? 'Seguimiento vencido' : 'Seguimiento para hoy'} title={state === 'overdue' ? 'Vencido' : 'Hoy'} />}</div>;
+function FollowUp({ lead }: { lead: Lead }) {
+  const state = followUpState(lead.nextFollowUpAt, lead.status);
+  return <div className="text-[13px] leading-[18px]">
+    {lead.nextFollowUpAt && <div>{formatDate(lead.nextFollowUpAt)}</div>}
+    <span className={state === 'Vencido' ? 'text-[var(--danger)]' : 'text-[var(--muted-foreground)]'}>{state}</span>
+  </div>;
 }
 
 function RowActions({ lead, onEdit, onDelete }: { lead: Lead; onEdit: (lead: Lead) => void; onDelete: (lead: Lead) => void }) {

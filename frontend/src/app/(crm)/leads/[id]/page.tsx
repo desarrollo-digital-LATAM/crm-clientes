@@ -1,5 +1,6 @@
 "use client";
 
+import { followUpState, toInstant } from '../../../../lib/commercial-time';
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -49,7 +50,7 @@ import {
 import { ReminderForm } from "../../../../components/reminders/reminder-form";
 import { RecommendationActionDialog } from "../../../../components/automation/recommendation-action-dialog";
 
-const dateFormat = new Intl.DateTimeFormat("es-PE", {
+const dateFormat = new Intl.DateTimeFormat("es-PE", { timeZone: 'America/Lima', hourCycle: 'h23',
   day: "2-digit",
   month: "short",
   year: "numeric",
@@ -72,15 +73,6 @@ const typeMeta: Record<
 function format(value: string | null) {
   return value ? dateFormat.format(new Date(value)) : "-";
 }
-function followUpState(value: string | null) {
-  if (!value) return "Sin seguimiento programado";
-  const date = new Date(value);
-  const now = new Date();
-  if (date < now) return "Seguimiento atrasado";
-  if (date.toDateString() === now.toDateString()) return "Seguimiento para hoy";
-  return "Próximo seguimiento";
-}
-
 export default function LeadDetailPage() {
   const params = useParams<{ id?: string }>();
   const leadId = typeof params.id === "string" ? params.id : undefined;
@@ -184,7 +176,7 @@ export default function LeadDetailPage() {
       item.action === "ASSIGN_OWNER"
         ? updateLead(queryId, { assignedUserId: value })
         : updateLead(queryId, {
-            nextFollowUpAt: new Date(value).toISOString(),
+            nextFollowUpAt: toInstant(value),
           }),
     onSuccess: async () => {
       await Promise.all([
@@ -439,12 +431,12 @@ export default function LeadDetailPage() {
                 Próximo seguimiento
               </p>
               <p
-                className={`mt-1 text-sm font-semibold ${lead.nextFollowUpAt && new Date(lead.nextFollowUpAt) < new Date() ? "text-[var(--danger)]" : ""}`}
+                className={`mt-1 text-sm font-semibold ${followUpState(lead.nextFollowUpAt, lead.status) === "Vencido" ? "text-[var(--danger)]" : ""}`}
               >
                 {format(lead.nextFollowUpAt)}
               </p>
               <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-                {followUpState(lead.nextFollowUpAt)}
+                {followUpState(lead.nextFollowUpAt, lead.status)}
               </p>
             </div>
             <Info label="Último contacto" value={format(lead.lastContactAt)} />
@@ -456,7 +448,7 @@ export default function LeadDetailPage() {
               <p className="font-medium">Acciones pendientes</p>
               <p className="mt-1 text-[var(--muted-foreground)]">
                 {lead.nextFollowUpAt
-                  ? followUpState(lead.nextFollowUpAt)
+                  ? followUpState(lead.nextFollowUpAt, lead.status)
                   : "Programa un seguimiento para no perder el contacto."}
               </p>
             </div>

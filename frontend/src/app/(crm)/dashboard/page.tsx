@@ -1,5 +1,6 @@
 "use client";
 
+import { toInstant } from '../../../lib/commercial-time';
 import Link from "next/link";
 import {
   Activity,
@@ -36,7 +37,7 @@ const statuses: LeadStatus[] = [
   "WON",
   "LOST",
 ];
-const dateFormatter = new Intl.DateTimeFormat("es-PE", {
+const dateFormatter = new Intl.DateTimeFormat("es-PE", { timeZone: 'America/Lima', hourCycle: 'h23',
   day: "2-digit",
   month: "short",
   hour: "2-digit",
@@ -97,7 +98,7 @@ export default function DashboardPage() {
       if (item.action === "ASSIGN_OWNER")
         return updateLead(item.leadId, { assignedUserId: value });
       return updateLead(item.leadId, {
-        nextFollowUpAt: new Date(value).toISOString(),
+        nextFollowUpAt: toInstant(value),
       });
     },
     onSuccess: async () => {
@@ -246,7 +247,7 @@ export default function DashboardPage() {
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel>
-          <SectionTitle title="Próximos seguimientos" />
+          <SectionTitle title="Seguimientos desde ahora" />
           <div className="mt-4 divide-y divide-[var(--border)]">
             {data.upcomingFollowUps.length ? (
               data.upcomingFollowUps.map((lead) => (
@@ -267,7 +268,7 @@ export default function DashboardPage() {
                 </Link>
               ))
             ) : (
-              <Empty text="No hay seguimientos próximos." />
+              <Empty text="No hay seguimientos pendientes desde ahora." />
             )}
           </div>
         </Panel>

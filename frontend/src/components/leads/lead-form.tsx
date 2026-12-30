@@ -1,5 +1,6 @@
 'use client';
 
+import { limaInput, limaStart, toInstant } from '../../lib/commercial-time';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
@@ -10,25 +11,16 @@ import type { Lead, LeadPayload } from '../../types/leads';
 import { LEAD_STATUSES, STATUS_META } from '../../types/leads';
 
 const emptyValues: LeadFormValues = { name: '', company: '', email: '', phone: '', serviceInterest: '', source: 'MANUAL', status: 'NEW', estimatedBudget: '', nextFollowUpAt: '', notes: '' };
-function toInputDate(value: string | null) { return value ? value.slice(0, 16) : ''; }
 function toValues(lead?: Lead): LeadFormValues {
   if (!lead) return emptyValues;
-  return { name: lead.name, company: lead.company || '', email: lead.email || '', phone: lead.phone || '', serviceInterest: lead.serviceInterest || '', source: lead.source || 'MANUAL', status: lead.status, estimatedBudget: lead.estimatedBudget || '', nextFollowUpAt: toInputDate(lead.nextFollowUpAt), notes: lead.notes || '' };
-}
-
-function startOfTodayInput() {
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}T00:00`;
+  return { name: lead.name, company: lead.company || '', email: lead.email || '', phone: lead.phone || '', serviceInterest: lead.serviceInterest || '', source: lead.source || 'MANUAL', status: lead.status, estimatedBudget: lead.estimatedBudget || '', nextFollowUpAt: lead.nextFollowUpAt ? limaInput(lead.nextFollowUpAt) : '', notes: lead.notes || '' };
 }
 
 export function LeadForm({ lead, onClose, onSubmit, loading }: { lead?: Lead; onClose: () => void; onSubmit: (payload: LeadPayload) => void; loading: boolean }) {
   const { register, handleSubmit, reset, formState: { errors } } = useForm<LeadFormValues>({ resolver: zodResolver(lead ? editLeadFormSchema : newLeadFormSchema), defaultValues: toValues(lead) });
   useEffect(() => reset(toValues(lead)), [lead, reset]);
   function submit(values: LeadFormValues) {
-    onSubmit({ name: values.name, company: values.company || null, email: values.email ? values.email.toLowerCase() : null, phone: values.phone ? normalizeLeadPhone(values.phone) : null, serviceInterest: values.serviceInterest || null, source: values.source || 'MANUAL', status: values.status, estimatedBudget: values.estimatedBudget ? Number(values.estimatedBudget) : null, nextFollowUpAt: values.nextFollowUpAt ? new Date(values.nextFollowUpAt).toISOString() : null, notes: values.notes || null });
+    onSubmit({ name: values.name, company: values.company || null, email: values.email ? values.email.toLowerCase() : null, phone: values.phone ? normalizeLeadPhone(values.phone) : null, serviceInterest: values.serviceInterest || null, source: values.source || 'MANUAL', status: values.status, estimatedBudget: values.estimatedBudget ? Number(values.estimatedBudget) : null, nextFollowUpAt: values.nextFollowUpAt ? toInstant(values.nextFollowUpAt, lead?.nextFollowUpAt) : null, notes: values.notes || null });
   }
   const field = (name: keyof LeadFormValues, label: string, options: InputHTMLAttributes<HTMLInputElement> & { required?: boolean } = {}) => {
     const { required, ...inputProps } = options;
@@ -62,7 +54,7 @@ export function LeadForm({ lead, onClose, onSubmit, loading }: { lead?: Lead; on
         <form onSubmit={handleSubmit(submit)} noValidate className="flex-1 space-y-7 overflow-y-auto px-6 py-7">
           <div className="grid gap-5 sm:grid-cols-2">{field('name', 'Nombre', { type: 'text', required: true, maxLength: LEAD_LIMITS.name })}{field('company', 'Empresa', { type: 'text', maxLength: LEAD_LIMITS.company })}{field('email', 'Email', { type: 'email', maxLength: LEAD_LIMITS.email, autoCapitalize: 'none' })}{field('phone', 'Teléfono', { type: 'tel', inputMode: 'tel', maxLength: LEAD_LIMITS.phoneInput })}</div>
           <p className="-mt-3 text-sm text-[var(--muted-foreground)]">Debes indicar un email o un teléfono.</p>
-          <div className="grid gap-5 sm:grid-cols-2">{field('serviceInterest', 'Servicio', { type: 'text', maxLength: LEAD_LIMITS.serviceInterest })}{field('source', 'Origen', { type: 'text', maxLength: LEAD_LIMITS.source })}{field('estimatedBudget', 'Presupuesto estimado', { type: 'number', min: 0, max: LEAD_LIMITS.estimatedBudget, step: 0.01 })}{field('nextFollowUpAt', 'Próximo seguimiento', { type: 'datetime-local', min: lead ? undefined : startOfTodayInput() })}</div>
+          <div className="grid gap-5 sm:grid-cols-2">{field('serviceInterest', 'Servicio', { type: 'text', maxLength: LEAD_LIMITS.serviceInterest })}{field('source', 'Origen', { type: 'text', maxLength: LEAD_LIMITS.source })}{field('estimatedBudget', 'Presupuesto estimado', { type: 'number', min: 0, max: LEAD_LIMITS.estimatedBudget, step: 0.01 })}{field('nextFollowUpAt', 'Próximo seguimiento (Lima)', { type: 'datetime-local', min: lead ? undefined : limaStart() })}</div>
           <label className="block text-sm font-medium">Estado<select {...register('status')} className="mt-2 h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm outline-none focus:border-[var(--primary)]">{LEAD_STATUSES.map((status) => <option key={status} value={status}>{STATUS_META[status].label}</option>)}</select></label>
           <label className="block text-sm font-medium">Notas<textarea {...register('notes')} rows={4} maxLength={LEAD_LIMITS.notes} className="mt-2 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none focus:border-[var(--primary)]" />{errors.notes && <span className="mt-1 block text-sm text-[var(--danger)]">{errors.notes.message}</span>}</label>
           <div className="flex justify-end gap-3 border-t border-[var(--border)] pt-6">

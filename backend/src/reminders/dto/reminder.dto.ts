@@ -1,3 +1,5 @@
+import { Transform } from 'class-transformer';
+import { withLimaOffset } from '../../commercial-time';
 import { IsDateString, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 
 export class CreateReminderDto {
@@ -10,7 +12,8 @@ export class CreateReminderDto {
   @MaxLength(2000)
   description?: string | null;
 
-  @IsDateString()
+  @Transform(withLimaOffset)
+  @IsDateString({ strict: true, strictSeparator: true })
   dueAt!: string;
 
   @IsOptional()
@@ -30,11 +33,13 @@ export class UpdateReminderDto {
   description?: string | null;
 
   @IsOptional()
-  @IsDateString()
+  @Transform(withLimaOffset)
+  @IsDateString({ strict: true, strictSeparator: true })
   dueAt?: string;
 
   @IsOptional()
-  @IsDateString()
+  @Transform(withLimaOffset)
+  @IsDateString({ strict: true, strictSeparator: true })
   completedAt?: string | null;
 
   @IsOptional()

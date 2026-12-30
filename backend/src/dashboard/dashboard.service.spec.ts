@@ -19,6 +19,21 @@ function createService() {
 }
 
 describe('DashboardService', () => {
+  it('counts due instants once across Lima midnight, even on a UTC server', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2031-01-01T04:58:00Z'));
+    try {
+      const { service, prisma } = createService();
+      (prisma.lead.findMany as jest.Mock).mockResolvedValueOnce(
+        ['04:57:59', '04:58:00', '04:59:59', '05:00:00'].map(time => ({
+          nextFollowUpAt: new Date(`2031-01-01T${time}Z`),
+        })),
+      );
+      expect((await service.getSummary()).followUps).toEqual({ overdue: 1, today: 2, upcoming: 1 });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('returns totals, statuses, conversion and grouped data', async () => {
     const { service, prisma } = createService();
     const summary = await service.getSummary();
