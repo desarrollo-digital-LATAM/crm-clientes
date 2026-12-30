@@ -22,7 +22,12 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(process.env.PORT ?? 3001);
+  const port = process.env.PORT ?? 3001;
+  if (process.env.NODE_ENV === 'development' && process.env.CRM_LOCAL_ONLY === '1') {
+    await app.listen(port, '127.0.0.1');
+  } else {
+    await app.listen(port);
+  }
 }
 
 void bootstrap();

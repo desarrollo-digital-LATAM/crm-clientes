@@ -3,6 +3,15 @@ node_modules/
 **/node_modules/
 
 # Environment files and secrets
+.crm-local/
+docs/radar/capturas-*/
+docs/radar/00_AUDITORIA_INICIAL.md
+docs/radar/01A_ENTORNO_LOCAL.md
+docs/radar/DECISIONES_PROYECTO.md
+docs/radar/01B_CORRECCIONES_FUNCIONALES.md
+.env.*
+*.dump
+*.backup
 .env
 .env.local
 .env.development.local
