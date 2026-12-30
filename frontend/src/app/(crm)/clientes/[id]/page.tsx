@@ -114,7 +114,7 @@ export default function ClientDetailPage() {
           </p>
           <Link
             href={`/leads/${client.sourceLeadId}`}
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+            className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]"
           >
             <ExternalLink size={16} />
             Ver prospecto de origen

@@ -1,5 +1,7 @@
 'use client';
 
+import { FormDialog } from '../form-dialog';
+
 import { sources } from '../../lib/sources';
 import { limaInput, limaStart, toInstant } from '../../lib/commercial-time';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,29 +30,18 @@ export function LeadForm({ lead, onClose, onSubmit, loading }: { lead?: Lead; on
     return (
       <label className="block text-sm font-medium">
         {label}{required && ' *'}
-        <input {...register(name)} {...inputProps} aria-required={required || undefined} className="mt-2 h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm outline-none transition focus:border-[var(--primary)]" />
-        {errors[name] && <span className="mt-1 block text-sm text-[var(--danger)]">{errors[name]?.message}</span>}
+        <input aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `error-${name}` : undefined} {...register(name)} {...inputProps} aria-required={required || undefined} className="mt-2 h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm outline-none transition focus:border-[var(--primary)]" />
+        {errors[name] && <span role="alert" id={`error-${name}`} className="mt-1 block text-sm text-[var(--danger)]">{errors[name]?.message}</span>}
       </label>
     );
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/40"
-      role="presentation"
-      onClick={onClose}
-      onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
-    >
-      <div
-        className="flex h-full w-full max-w-xl flex-col bg-[var(--surface)] shadow-2xl"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="lead-form-title"
-        onClick={(event) => event.stopPropagation()}
-      >
+    <FormDialog labelledBy="lead-form-title" onClose={onClose} className="h-dvh w-full justify-end">
+    <div className="flex h-full w-full max-w-xl flex-col bg-[var(--surface)] shadow-2xl">
         <div className="flex items-start justify-between border-b border-[var(--border)] px-6 py-6">
           <div><h2 id="lead-form-title" className="text-xl font-semibold">{lead ? 'Editar prospecto' : 'Nuevo prospecto'}</h2><p className="mt-1.5 text-sm text-[var(--muted-foreground)]">Los campos marcados son necesarios.</p></div>
-          <button type="button" onClick={onClose} className="rounded-md p-2 text-[var(--muted-foreground)] hover:bg-[var(--muted)]" aria-label="Cerrar formulario"><X size={19} /></button>
+          <button type="button" data-dismiss className="rounded-md p-2 text-[var(--muted-foreground)] hover:bg-[var(--muted)]" aria-label="Cerrar formulario"><X size={19} /></button>
         </div>
         <form onSubmit={handleSubmit(submit)} noValidate className="flex-1 space-y-7 overflow-y-auto px-6 py-7">
           <div className="grid gap-5 sm:grid-cols-2">{field('name', 'Nombre', { type: 'text', required: true, maxLength: LEAD_LIMITS.name })}{field('company', 'Empresa', { type: 'text', maxLength: LEAD_LIMITS.company })}{field('email', 'Correo electrónico', { type: 'email', maxLength: LEAD_LIMITS.email, autoCapitalize: 'none' })}{field('phone', 'Teléfono', { type: 'tel', inputMode: 'tel', maxLength: LEAD_LIMITS.phoneInput })}</div>
@@ -70,14 +61,14 @@ export function LeadForm({ lead, onClose, onSubmit, loading }: { lead?: Lead; on
               {customSource && field('source', 'Origen personalizado', { maxLength: LEAD_LIMITS.source })}
             </div>
             {field('estimatedBudget', 'Presupuesto estimado', { type: 'number', min: 0, max: LEAD_LIMITS.estimatedBudget, step: 0.01 })}{field('nextFollowUpAt', 'Próximo seguimiento (Lima)', { type: 'datetime-local', min: lead ? undefined : limaStart() })}</div>
-          <label className="block text-sm font-medium">Estado<select {...register('status')} className="mt-2 h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm outline-none focus:border-[var(--primary)]">{LEAD_STATUSES.map((status) => <option key={status} value={status}>{STATUS_META[status].label}</option>)}</select></label>
+          <label className="block text-sm font-medium">Estado<select disabled={Boolean(lead?.client)} {...register('status')} className="mt-2 h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm outline-none focus:border-[var(--primary)]">{LEAD_STATUSES.map((status) => <option key={status} value={status}>{STATUS_META[status].label}</option>)}</select></label>
           <label className="block text-sm font-medium">Notas<textarea {...register('notes')} rows={4} maxLength={LEAD_LIMITS.notes} className="mt-2 w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none focus:border-[var(--primary)]" />{errors.notes && <span className="mt-1 block text-sm text-[var(--danger)]">{errors.notes.message}</span>}</label>
           <div className="flex justify-end gap-3 border-t border-[var(--border)] pt-6">
-            <button type="button" onClick={onClose} className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--muted)]">Cancelar</button>
-            <button type="submit" disabled={loading} className="h-10 rounded-lg bg-[var(--primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60">{loading ? 'Guardando...' : lead ? 'Guardar cambios' : 'Crear prospecto'}</button>
+            <button type="button" data-dismiss className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--muted)]">Cancelar</button>
+            <button type="submit" disabled={loading} className="h-10 rounded-lg bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:opacity-60">{loading ? 'Guardando...' : lead ? 'Guardar cambios' : 'Crear prospecto'}</button>
           </div>
         </form>
       </div>
-    </div>
+    </FormDialog>
   );
 }

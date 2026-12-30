@@ -1,5 +1,7 @@
 "use client";
 
+import { FormDialog } from '../../../../components/form-dialog';
+
 import { sourceLabel } from '../../../../lib/sources';
 import { followUpState, toInstant } from '../../../../lib/commercial-time';
 import Link from "next/link";
@@ -289,7 +291,7 @@ export default function LeadDetailPage() {
             <button
               type="button"
               onClick={() => setConvertOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]"
             >
               Convertir en cliente
             </button>
@@ -357,7 +359,7 @@ export default function LeadDetailPage() {
           <button
             type="button"
             onClick={() => setReminderOpen(true)}
-            className="h-9 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-white"
+            className="h-9 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-foreground)]"
           >
             Nuevo recordatorio
           </button>
@@ -467,7 +469,7 @@ export default function LeadDetailPage() {
           <button
             type="button"
             onClick={() => setActivityOpen(true)}
-            className="h-10 rounded-lg bg-[var(--primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+            className="h-10 rounded-lg bg-[var(--primary)] px-3 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]"
           >
             + Registrar actividad
           </button>
@@ -528,18 +530,8 @@ export default function LeadDetailPage() {
         />
       )}
       {convertOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-5"
-          role="presentation"
-          onClick={() => setConvertOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="convert-title"
-            onClick={(event) => event.stopPropagation()}
-          >
+        <FormDialog labelledBy="convert-title" onClose={() => setConvertOpen(false)} className="h-dvh w-full items-center justify-center px-4">
+    <div className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl max-h-[95dvh] overflow-y-auto">
             <h2 id="convert-title" className="text-lg font-semibold">
               ¿Convertir este prospecto en cliente?
             </h2>
@@ -556,7 +548,7 @@ export default function LeadDetailPage() {
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setConvertOpen(false)}
+                data-dismiss
                 className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--muted)]"
               >
                 Cancelar
@@ -565,7 +557,7 @@ export default function LeadDetailPage() {
                 type="button"
                 onClick={() => convertMutation.mutate()}
                 disabled={convertMutation.isPending}
-                className="h-10 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                className="h-10 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:opacity-60"
               >
                 {convertMutation.isPending
                   ? "Convirtiendo..."
@@ -573,7 +565,7 @@ export default function LeadDetailPage() {
               </button>
             </div>
           </div>
-        </div>
+        </FormDialog>
       )}
       {selectedRecommendation && (
         <RecommendationActionDialog

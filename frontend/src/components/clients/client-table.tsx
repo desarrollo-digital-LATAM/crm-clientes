@@ -1,6 +1,7 @@
 'use client';
 
 import { sourceLabel } from '../../lib/sources';
+import { useRef } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Eye, ExternalLink, MoreHorizontal, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
@@ -14,6 +15,7 @@ export function ClientTable({ clients, page, totalPages, total, onPage, onEdit }
 }
 
 function Actions({ client, onEdit }: { client: Client; onEdit: (client: Client) => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const item = 'flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-[var(--muted)]';
-  return <DropdownMenu.Root><DropdownMenu.Trigger asChild><button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)]" aria-label="Acciones del cliente"><MoreHorizontal size={18} /></button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content side="bottom" align="end" sideOffset={6} collisionPadding={8} className="z-50 w-48 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-md"><DropdownMenu.Item asChild className={item}><Link href={`/clientes/${client.id}`}><Eye size={15} />Ver detalle</Link></DropdownMenu.Item><DropdownMenu.Item className={item} onSelect={() => onEdit(client)}><Pencil size={15} />Editar</DropdownMenu.Item><DropdownMenu.Separator className="my-1 h-px bg-[var(--border)]" /><DropdownMenu.Item asChild className={item}><Link href={`/leads/${client.sourceLeadId}`}><ExternalLink size={15} />Ver prospecto de origen</Link></DropdownMenu.Item></DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>;
+  return <DropdownMenu.Root><DropdownMenu.Trigger asChild><button ref={trigger} type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)]" aria-label="Acciones del cliente"><MoreHorizontal size={18} /></button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content side="bottom" align="end" sideOffset={6} collisionPadding={8} className="z-50 w-48 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-md"><DropdownMenu.Item asChild className={item}><Link href={`/clientes/${client.id}`}><Eye size={15} />Ver detalle</Link></DropdownMenu.Item><DropdownMenu.Item className={item} onSelect={() => { trigger.current?.focus(); onEdit(client); }}><Pencil size={15} />Editar</DropdownMenu.Item><DropdownMenu.Separator className="my-1 h-px bg-[var(--border)]" /><DropdownMenu.Item asChild className={item}><Link href={`/leads/${client.sourceLeadId}`}><ExternalLink size={15} />Ver prospecto de origen</Link></DropdownMenu.Item></DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>;
 }

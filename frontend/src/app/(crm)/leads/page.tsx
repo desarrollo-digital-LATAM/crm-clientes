@@ -189,7 +189,7 @@ export default function LeadsPage() {
         <button
           type="button"
           onClick={openNew}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--primary-hover)]"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm transition-colors hover:bg-[var(--primary-hover)]"
         >
           <Plus size={17} />
           Nuevo prospecto
@@ -304,7 +304,7 @@ export default function LeadsPage() {
             <button
               type="button"
               onClick={openNew}
-              className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white"
+              className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)]"
             >
               <Plus size={16} />
               Crear prospecto

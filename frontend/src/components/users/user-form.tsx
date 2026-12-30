@@ -1,5 +1,7 @@
 'use client';
 
+import { FormDialog } from '../form-dialog';
+
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { PasswordInput } from './password-input';
@@ -26,7 +28,7 @@ export function UserForm({ loading, onClose, onSubmit }: { loading: boolean; onC
       <Field label="Confirmar contraseña"><PasswordInput id="new-user-password-confirmation" value={confirmation} onChange={setConfirmation} autoComplete="new-password" /></Field>
       <p className="text-xs text-[var(--muted-foreground)]">Mínimo 12 caracteres.</p>
       {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
-      <Actions loading={loading} onClose={onClose} label="Crear usuario" />
+      <Actions loading={loading} label="Crear usuario" />
     </form>
   </Dialog>;
 }
@@ -50,21 +52,21 @@ export function PasswordForm({ loading, userName, onClose, onSubmit }: { loading
       <Field label="Confirmar contraseña"><PasswordInput id="change-user-password-confirmation" value={confirmation} onChange={setConfirmation} autoComplete="new-password" /></Field>
       <p className="text-xs text-[var(--muted-foreground)]">Mínimo 12 caracteres.</p>
       {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
-      <Actions loading={loading} onClose={onClose} label="Actualizar contraseña" />
+      <Actions loading={loading} label="Actualizar contraseña" />
     </form>
   </Dialog>;
 }
 
 function Dialog({ title, description, onClose, children }: { title: string; description?: string; onClose: () => void; children: React.ReactNode }) {
-  return <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" role="presentation" onClick={onClose} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}>
-    <div className="flex h-full w-full max-w-xl flex-col bg-[var(--surface)] shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="user-form-title" onClick={(event) => event.stopPropagation()}>
-      <div className="flex items-start justify-between border-b border-[var(--border)] px-6 py-6"><div><h2 id="user-form-title" className="text-xl font-semibold">{title}</h2>{description && <p className="mt-1.5 text-sm text-[var(--muted-foreground)]">{description}</p>}</div><button type="button" onClick={onClose} className="rounded-md p-2 text-[var(--muted-foreground)] hover:bg-[var(--muted)]" aria-label="Cerrar formulario"><X size={19} /></button></div>
+  return <FormDialog labelledBy="user-form-title" onClose={onClose} className="h-dvh w-full justify-end">
+    <div className="flex h-full w-full max-w-xl flex-col bg-[var(--surface)] shadow-2xl">
+      <div className="flex items-start justify-between border-b border-[var(--border)] px-6 py-6"><div><h2 id="user-form-title" className="text-xl font-semibold">{title}</h2>{description && <p className="mt-1.5 text-sm text-[var(--muted-foreground)]">{description}</p>}</div><button type="button" data-dismiss className="rounded-md p-2 text-[var(--muted-foreground)] hover:bg-[var(--muted)]" aria-label="Cerrar formulario"><X size={19} /></button></div>
       <div className="overflow-y-auto px-6 py-7">{children}</div>
     </div>
-  </div>;
+  </FormDialog>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block text-sm font-medium">{label}<div className="mt-2">{children}</div></label>; }
-function Actions({ loading, onClose, label }: { loading: boolean; onClose: () => void; label: string }) { return <div className="flex justify-end gap-3 border-t border-[var(--border)] pt-6"><button type="button" onClick={onClose} className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--muted)]">Cancelar</button><button type="submit" disabled={loading} className="h-10 rounded-lg bg-[var(--primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60">{loading ? 'Guardando...' : label}</button></div>; }
+function Actions({ loading, label }: { loading: boolean; label: string }) { return <div className="flex justify-end gap-3 border-t border-[var(--border)] pt-6"><button type="button" data-dismiss className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--muted)]">Cancelar</button><button type="submit" disabled={loading} className="h-10 rounded-lg bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:opacity-60">{loading ? 'Guardando...' : label}</button></div>; }
 
 const inputClass = 'h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm outline-none transition focus:border-[var(--primary)]';

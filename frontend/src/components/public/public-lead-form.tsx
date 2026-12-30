@@ -133,7 +133,7 @@ export function PublicLeadForm() {
         <button
           type="button"
           onClick={() => setSubmitted(false)}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]"
         >
           <Send size={16} />Enviar otra solicitud
         </button>
@@ -163,7 +163,7 @@ export function PublicLeadForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="w-full sm:w-auto h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-6 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60 disabled:cursor-not-allowed"
+        className="w-full sm:w-auto h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-6 text-sm font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {submitting ? (
           <>

@@ -92,7 +92,7 @@ export default function RemindersPage() {
     <main className="mx-auto w-full max-w-[1180px] px-5 py-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--primary)]">
             Seguimiento
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
@@ -176,7 +176,7 @@ export default function RemindersPage() {
             <button
               type="button"
               onClick={() => query.refetch()}
-              className="mt-2 text-blue-600"
+              className="mt-2 text-[var(--primary)]"
             >
               Reintentar
             </button>
@@ -205,7 +205,7 @@ export default function RemindersPage() {
                 }
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors disabled:cursor-wait disabled:opacity-70 ${reminder.completedAt ? "border-green-500 bg-green-500 text-white" : "border-[var(--border)] text-transparent hover:border-blue-500"}`}
               >
-                {mutation.isPending && mutation.variables?.id === reminder.id ? <LoaderCircle size={15} className="animate-spin text-blue-600" /> : <Check size={15} />}
+                {mutation.isPending && mutation.variables?.id === reminder.id ? <LoaderCircle size={15} className="animate-spin text-[var(--primary)]" /> : <Check size={15} />}
               </button>
               <div className="min-w-0 flex-1">
                 <p

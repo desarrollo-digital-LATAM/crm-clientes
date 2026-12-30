@@ -1,5 +1,7 @@
 "use client";
 
+import { FormDialog } from '../../../components/form-dialog';
+
 import { sourceLabel } from '../../../lib/sources';
 import { toInstant } from '../../../lib/commercial-time';
 import Link from "next/link";
@@ -324,18 +326,9 @@ export default function DashboardPage() {
       </div>
       {selectedRecommendation &&
         (selectedRecommendation.action === "CONVERT_CLIENT" ? (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-5"
-            role="presentation"
-            onClick={() => setSelectedRecommendation(null)}
-          >
-            <div
-              className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-6 shadow-xl"
-              role="dialog"
-              aria-modal="true"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <h2 className="text-lg font-semibold">Convertir en cliente</h2>
+          <FormDialog labelledBy="action-title" onClose={() => setSelectedRecommendation(null)} className="h-dvh w-full items-center justify-center px-4">
+    <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-6 shadow-xl max-h-[95dvh] overflow-y-auto">
+              <h2 id="action-title" className="text-lg font-semibold">Convertir en cliente</h2>
               <p className="mt-2 text-sm text-[var(--muted-foreground)]">
                 {selectedRecommendation.message}
               </p>
@@ -347,7 +340,7 @@ export default function DashboardPage() {
               <div className="mt-6 flex justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setSelectedRecommendation(null)}
+                  data-dismiss
                   className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm"
                 >
                   Cancelar
@@ -358,13 +351,13 @@ export default function DashboardPage() {
                   onClick={() =>
                     convertMutation.mutate(selectedRecommendation.leadId)
                   }
-                  className="h-10 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  className="h-10 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] disabled:opacity-50"
                 >
                   {convertMutation.isPending ? "Convirtiendo..." : "Convertir"}
                 </button>
               </div>
             </div>
-          </div>
+          </FormDialog>
         ) : (
           <RecommendationActionDialog
             recommendation={selectedRecommendation}

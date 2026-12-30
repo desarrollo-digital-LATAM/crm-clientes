@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f4f7fb;
@@ -9,18 +10,18 @@
   --card: #ffffff;
   --card-foreground: #10213f;
   --muted: #e8eef6;
-  --muted-foreground: #64748b;
+  --muted-foreground: #50617a;
   --border: #dfe7f0;
   --border-subtle: #e7edf4;
-  --primary: #1677ff;
-  --primary-hover: #075fda;
+  --primary: #075ac9;
+  --primary-hover: #064cab;
   --primary-foreground: #ffffff;
   --sidebar: #0c1b35;
   --sidebar-foreground: #dbeafe;
   --sidebar-border: #233758;
-  --success: #16805c;
-  --warning: #b66a08;
-  --danger: #c2414b;
+  --success: #106747;
+  --warning: #884807;
+  --danger: #a92d39;
   color-scheme: light;
 }
 
@@ -69,7 +70,12 @@ button,
 input,
 select,
 textarea {
-  font: inherit;
+  font-family: inherit;
+}
+
+option {
+  color: var(--foreground);
+  background: var(--surface);
 }
 
 button:focus-visible,
