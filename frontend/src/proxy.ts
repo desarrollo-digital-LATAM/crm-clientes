@@ -6,6 +6,7 @@ const protectedPaths = [
   '/clientes',
   '/recordatorios',
   '/notificaciones',
+  '/usuarios',
 ];
 
 function isProtectedPath(pathname: string) {
@@ -63,5 +64,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/login', '/dashboard/:path*', '/leads/:path*', '/clientes/:path*', '/recordatorios/:path*', '/notificaciones/:path*'],
+  matcher: ['/login', '/dashboard/:path*', '/leads/:path*', '/clientes/:path*', '/recordatorios/:path*', '/notificaciones/:path*', '/usuarios/:path*'],
 };

@@ -16,7 +16,7 @@ export default function LogoutButton() {
     try {
       await logoutRequest();
     } finally {
-      queryClient.removeQueries({ queryKey: ["auth"] });
+      queryClient.clear();
       router.replace("/login");
       router.refresh();
     }
