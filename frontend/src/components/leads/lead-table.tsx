@@ -142,6 +142,7 @@ function FollowUp({ lead }: { lead: Lead }) {
 
 function RowActions({ lead, onEdit, onDelete }: { lead: Lead; onEdit: (lead: Lead) => void; onDelete: (lead: Lead) => void }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const editRequested = useRef(false);
   const itemClass = 'flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-[var(--muted)]';
   return (
     <DropdownMenu.Root>
@@ -149,11 +150,19 @@ function RowActions({ lead, onEdit, onDelete }: { lead: Lead; onEdit: (lead: Lea
         <button ref={trigger} type="button" className="inline-flex h-11 w-11 shrink-0 md:h-9 md:w-9 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] data-[state=open]:bg-[var(--muted)] data-[state=open]:text-[var(--foreground)]" aria-label={`Acciones de ${lead.name}`}><MoreHorizontal size={18} /></button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content side="bottom" align="end" sideOffset={6} collisionPadding={8} className="z-50 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-md">
+          <DropdownMenu.Content side="bottom" align="end" sideOffset={6} collisionPadding={8}
+            onCloseAutoFocus={(event) => {
+              if (!editRequested.current) return;
+              event.preventDefault();
+              editRequested.current = false;
+              trigger.current?.focus();
+              onEdit(lead);
+            }}
+            className="z-50 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-md">
           <DropdownMenu.Item asChild className={itemClass}>
             <Link href={`/leads/${lead.id}`}><Eye size={15} />Ver detalle</Link>
           </DropdownMenu.Item>
-          <DropdownMenu.Item className={itemClass} onSelect={() => { trigger.current?.focus(); onEdit(lead); }}><Pencil size={15} />Editar</DropdownMenu.Item>
+          <DropdownMenu.Item className={itemClass} onSelect={() => { editRequested.current = true; }}><Pencil size={15} />Editar</DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--border)]" />
           <DropdownMenu.Item className={`${itemClass} text-[var(--danger)] data-[highlighted]:bg-red-500/10`} onSelect={() => onDelete(lead)}><Trash2 size={15} />Eliminar</DropdownMenu.Item>
         </DropdownMenu.Content>

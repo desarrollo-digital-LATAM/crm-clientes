@@ -12,6 +12,7 @@
   --muted: #e8eef6;
   --muted-foreground: #50617a;
   --border: #dfe7f0;
+  --field-border: #748399;
   --border-subtle: #e7edf4;
   --primary: #075ac9;
   --primary-hover: #064cab;
@@ -36,6 +37,7 @@
   --muted: #20334f;
   --muted-foreground: #9aaec8;
   --border: #263953;
+  --field-border: #768aa7;
   --border-subtle: #1d304b;
   --primary: #4b9aff;
   --primary-hover: #78b5ff;
@@ -76,6 +78,14 @@ textarea {
 option {
   color: var(--foreground);
   background: var(--surface);
+}
+
+:is(input, select, textarea):not(:focus, [aria-invalid="true"]) {
+  border-color: var(--field-border);
+}
+
+:is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--danger);
 }
 
 button:focus-visible,

@@ -246,7 +246,7 @@ export default function LeadDetailPage() {
     )?.items.filter((item) => item.leadId === lead.id) || [];
   const reminders = remindersQuery.data?.slice(0, 5) ?? [];
   return (
-    <section className="mx-auto max-w-5xl">
+    <section className="mx-auto max-w-5xl [overflow-wrap:anywhere]">
       <Link
         href="/leads"
         className="inline-flex items-center gap-2 text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -265,6 +265,7 @@ export default function LeadDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Cambiar estado"
+            disabled={Boolean(lead.client)}
             value={lead.status}
             onChange={(event) =>
               updateMutation.mutate({
