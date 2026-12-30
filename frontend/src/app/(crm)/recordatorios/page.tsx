@@ -99,10 +99,10 @@ export default function RemindersPage() {
             Recordatorios
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            Organiza tus próximas acciones comerciales. Horario de Lima.
+            Usa @ para vincular un contacto. Horario de Lima.
           </p>
         </div>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:max-w-2xl">
+        <div className="grid w-full min-w-0 gap-2 sm:grid-cols-[1fr_245px_auto] lg:max-w-2xl">
           <EntityMentionInput
             value={form.title}
             selected={selectedEntity}
@@ -123,13 +123,13 @@ export default function RemindersPage() {
             onChange={(event) =>
               setForm({ ...form, dueAt: event.target.value })
             }
-            className="h-10 min-w-[190px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-3 text-sm"
+            className="h-10 w-full min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-3 text-sm"
           />
           <button
             type="button"
             disabled={!form.title.trim() || !form.dueAt || create.isPending}
             onClick={() => create.mutate()}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] disabled:opacity-50"
           >
             <Plus size={16} />
             Nuevo
