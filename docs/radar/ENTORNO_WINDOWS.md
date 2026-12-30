@@ -18,3 +18,9 @@ Con los servicios activos:
 - `.\scripts\crm-local.ps1 reset`: **sustituye todos los registros de la base de desarrollo** por los ejemplos originales. Solo para una copia desechable sin información que conservar.
 
 Cerrar sesión y ejecutar `.\scripts\crm-local.ps1 stop` antes de cambiar de rama. Si un puerto o el propietario del proceso no coinciden, revisar los archivos de registro privados; no cerrar procesos ajenos ni forzar la identificación. No invocar los módulos internos directamente.
+
+## Regresión aislada
+
+Con el clúster ya inicializado y los tres servicios detenidos, ejecutar `.\scripts\crm-local.ps1 qa`. Requiere `python` con Playwright para Python y Chromium ya disponibles (probado con Python 3.12 y Playwright 1.66). No usar el CRM en paralelo.
+
+Cada pasada crea una base vacía con nombre aleatorio, aplica las migraciones y carga los ejemplos allí. Ejecuta el navegador y los servidores en UTC, mide la lista antes de las escrituras, prueba los flujos HTTP y restaura una copia en una segunda base. Comprueba también compilación, tipos, lint, Prisma y Jest. Al salir elimina las bases temporales propias y detiene los servicios. La base de revisión se conserva. La evidencia de navegador en `docs/radar/capturas-1b/` se reemplaza en cada pasada; los respaldos y registros privados se conservan en `.crm-local/`.

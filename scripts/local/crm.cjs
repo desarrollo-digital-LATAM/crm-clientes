@@ -10,7 +10,9 @@ const local = path.join(root, '.crm-local');
 const file = name => path.join(local, name);
 const data = file('data');
 const host = '127.0.0.1';
-const db = 'crm_synthetic';
+const qa = process.argv[2] === 'qa';
+const db = qa ? `crm_qa_${randomBytes(8).toString('hex')}` : 'crm_synthetic';
+let created = false;
 const pgPort = 45432;
 const ports = { backend: 45431, frontend: 45430 };
 const url = name => `http://${host}:${ports[name]}`;
@@ -22,7 +24,7 @@ const token = () => randomBytes(24).toString('hex');
 const read = name => fs.readFileSync(file(name), 'utf8').trim();
 const save = (name, value) => fs.writeFileSync(file(name), value, { flag: 'wx' });
 const bin = name => file(`pgsql/bin/${name}.exe`);
-const env = { NEXT_TELEMETRY_DISABLED: '1', TZ: 'America/Lima', PGCONNECT_TIMEOUT: '4', PGCLIENTENCODING: 'UTF8' };
+const env = { NEXT_TELEMETRY_DISABLED: '1', TZ: qa ? 'UTC' : 'America/Lima', PGCONNECT_TIMEOUT: '4', PGCLIENTENCODING: 'UTF8' };
 for (const k of ['SystemRoot','WINDIR','ComSpec','TEMP','TMP','PATH','PATHEXT','USERPROFILE','APPDATA','LOCALAPPDATA','ProgramFiles','SystemDrive','HOMEDRIVE','HOMEPATH','NUMBER_OF_PROCESSORS']) {
   if (process.env[k]) env[k] = process.env[k];
 }
@@ -116,7 +118,9 @@ function provision() {
   }
   if (!sql('postgres', `SELECT 1 FROM pg_database WHERE datname='${db}'`)) {
     sql('postgres', `CREATE DATABASE ${db} OWNER crm_app;`);
+    created = true;
   }
+  check(!qa || created, 'QA exige una base nueva.');
   identity();
   check(sql(db, `SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=current_database()`) === 'crm_app',
     'Propietario de base inesperado.');
@@ -166,7 +170,7 @@ async function reset() {
       }
     }, { timeout:30000 });
   } finally { await prisma.$disconnect(); }
-  fs.writeFileSync(file('seeded'), cluster);
+  if (!qa) fs.writeFileSync(file('seeded'), cluster);
 }
 
 const entry = name => path.join(root, name, name === 'backend' ? 'dist/main.js' : 'node_modules/next/dist/bin/next');
@@ -190,7 +194,7 @@ function inspect(name, pid, stamp, mode) {
 async function health(name) {
   try {
     const res = await fetch(url(name) + (name === 'backend' ? '/api/auth/me' : '/login'),
-      { redirect:'error', signal:AbortSignal.timeout(3000) });
+      { redirect:'error', signal:AbortSignal.timeout(7000) });
     return res.status === (name === 'backend' ? 401 : 200);
   } catch { return false; }
 }
@@ -242,7 +246,34 @@ async function main() {
     }
     return status();
   }
-  if (action === 'start') {
+  if (qa) {
+    check(key && !owner('backend') && !owner('frontend') && await free(pgPort),
+      'QA requiere el entorno local inicializado y detenido.');
+    try {
+      check(await prepare(), 'No se verificaron ambos servidores locales.');
+      const tests = require('./verify.cjs');
+      const access = read('acceso.txt').split(/\r?\n/);
+      const ui = run('python', ['-X','utf8','scripts/local/browser.py'], { input:access.join('\n') });
+      console.log(ui);
+      await tests.flow(url('frontend'), access, log, true);
+      tests.recover({db,identity,sql,pg,file,log});
+      await gates();
+      console.log('QA aislada correcta (UTC).');
+    } finally {
+      for (const name of ['frontend','backend']) owner(name,'stop');
+      if (fs.existsSync(file('data/postmaster.pid'))) {
+        identity('postgres');
+        try {
+          if (created) sql('postgres',`DROP DATABASE ${db};`);
+        } finally {
+          run(bin('pg_ctl'),['stop','-D',data,'-m','fast','-w']);
+        }
+      }
+    }
+    return;
+  }
+  if (action === 'start') return prepare();
+  async function prepare() {
     if (owner('backend') || owner('frontend')) return status();
     for (const port of Object.values(ports)) check(await free(port), `Puerto ${port} ocupado. No se cerro ningun proceso.`);
     if (await free(pgPort)) {
@@ -257,7 +288,7 @@ async function main() {
     identity();
     run(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy'],
       {cwd:path.join(root,'backend'),vars:appEnv('backend')});
-    if (!fs.existsSync(file('seeded'))) await reset();
+    if (qa || !fs.existsSync(file('seeded'))) await reset();
     else check(read('seeded') === cluster, 'Marca de datos distinta al cluster local.');
     npm('frontend','build');
     checkRouting();
@@ -272,16 +303,20 @@ async function main() {
   const tests = require('./verify.cjs');
   if (action === 'recovery') return tests.recover({db,identity,sql,pg,file,log});
   check(action === 'verify','Operacion desconocida.');
-  for (const name of Object.keys(ports)) {
-    for (const task of ['typecheck','lint']) npm(name, task);
-  }
-  npm('backend','prisma:validate');
-  npm('backend','test -- --runInBand --silent');
+  await gates();
   check(owner('frontend','listener') && owner('backend','listener'), 'Servicios sin verificar.');
   checkRouting();
   identity();
   await tests.flow(url('frontend'), read('acceso.txt').split(/\r?\n/), log);
   console.log('Verificacion tecnica y funcional correcta.');
+}
+
+async function gates() {
+  for (const name of Object.keys(ports)) {
+    for (const task of ['typecheck','lint']) npm(name, task);
+  }
+  npm('backend','prisma:validate');
+  npm('backend','test -- --runInBand --silent');
 }
 
 main().catch(err => {
