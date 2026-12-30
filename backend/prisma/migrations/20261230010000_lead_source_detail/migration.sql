@@ -1,0 +1,1 @@
+ALTER TABLE "Lead" ADD COLUMN "sourceDetail" VARCHAR(80);

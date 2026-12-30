@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { CreateLeadDto, UpdateLeadDto } from './dto/lead.dto';
 import { QueryLeadsDto } from './dto/query-leads.dto';
 import { LeadsService } from './leads.service';
+import { PublicLeadsController } from './public-leads.controller';
 
 const user = { id: 'user-id', name: 'Ana', email: 'ana@example.com', role: 'MEMBER' as const } satisfies AuthenticatedUser;
 const lead = {
@@ -32,6 +33,15 @@ function createService() {
 }
 
 describe('LeadsService', () => {
+  it.each(['Recomendación encontrada en Facebook', undefined])('keeps website attribution with detail %s', async (sourceDetail) => {
+    const { service, prisma } = createService();
+    const result = await new PublicLeadsController(service).create({ name: 'Ana', email: 'ana@example.test', sourceDetail });
+    expect(prisma.lead.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ source: 'WEBSITE', sourceDetail: sourceDetail ?? null, status: 'NEW' }),
+    }));
+    expect(result).toEqual({ success: true, id: lead.id });
+  });
+
   it('creates a valid lead assigned to the current user by default', async () => {
     const { prisma, service } = createService();
     const dto = { name: 'Acme', email: 'contact@acme.com' } as CreateLeadDto;

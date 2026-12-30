@@ -70,6 +70,7 @@ model Lead {
   serviceInterest String?
   message         String?
   source          String         @default("MANUAL")
+  sourceDetail    String?        @db.VarChar(80)
   status          LeadStatus     @default(NEW)
   estimatedBudget Decimal?       @db.Decimal(12, 2)
   notes           String?

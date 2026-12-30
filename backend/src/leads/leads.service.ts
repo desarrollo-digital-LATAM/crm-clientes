@@ -54,6 +54,7 @@ export class LeadsService {
         serviceInterest: dto.serviceInterest,
         message: dto.message,
         source: 'WEBSITE',
+        sourceDetail: dto.sourceDetail ?? null,
         status: LeadStatus.NEW,
         estimatedBudget: this.toDecimal(dto.estimatedBudget),
         notes: null,

@@ -417,6 +417,7 @@ export default function LeadDetailPage() {
             />
             <Info label="Servicio" value={lead.serviceInterest} />
             <Info label="Origen" value={lead.source} />
+            <Info label="Detalle del origen" value={lead.sourceDetail} />
             <Info
               label="Presupuesto"
               value={lead.estimatedBudget ? `S/ ${lead.estimatedBudget}` : null}
@@ -424,6 +425,7 @@ export default function LeadDetailPage() {
             <Info label="Creado" value={format(lead.createdAt)} />
           </div>
           <div className="mt-6 border-t border-[var(--border)] pt-5">
+            {lead.message && <Info label="Mensaje original" value={lead.message} />}
             <Info label="Notas" value={lead.notes} />
           </div>
         </section>

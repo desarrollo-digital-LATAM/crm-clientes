@@ -24,6 +24,7 @@ export class PublicLeadsController {
       email,
       phone,
       serviceInterest,
+      sourceDetail: dto.sourceDetail,
       estimatedBudget,
       message,
     });
