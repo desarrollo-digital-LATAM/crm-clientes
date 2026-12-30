@@ -6,21 +6,23 @@ import re
 import sqlite3
 import threading
 import time
-import unicodedata
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
+import presence
+import webcheck
+from presence import norm
 
 DB = Path(__file__).resolve().parents[2] / ".crm-local" / "negocios.sqlite"
 CSV = "https://www.datosabiertos.gob.pe/sites/default/files/RENIPRESS_30-11-2026.csv"
 PLACES = ("department", "province", "district")
-LINKS = ("website", "facebook", "instagram", "tiktok", "linkedin", "maps")
+LINKS = presence.LEGACY
 IDENTITY = ("name", "address", "category", *PLACES)
 CONTACTS = (*LINKS, "phone", "whatsapp", "email", "notes", "evidence")
-FLAGS = ("reviewed", "favorite", "discarded", "blocked")
+FLAGS = ("reviewed", "favorite", "discarded", "blocked", *presence.MARKS)
 STATES = ("UNKNOWN", "HAS_WEBSITE", "WEBSITE_NOT_FOUND", "WEBSITE_NEEDS_IMPROVEMENT")
 CATEGORIES = {"Clínicas dentales": "ODONTO", "Ópticas": "OPTICA", "Laboratorios clínicos": "LABORATORIO"}
 _registry = {}
@@ -30,11 +32,6 @@ _last_request = -100
 
 class Invalid(ValueError):
     pass
-
-
-def norm(value):
-    text = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().upper()
-    return " ".join(re.findall("[A-Z0-9]+", text))
 
 
 def now():
@@ -74,7 +71,7 @@ def registry():
         return _registry
 
 
-def search(query, source):
+def search(query, source, saved=()):
     category, limit = query["category"], query["limit"]
     if category not in CATEGORIES or type(limit) is not int or not 1 <= limit <= 50:
         raise Invalid("Revisa rubro y cantidad (1 a 50).")
@@ -94,11 +91,20 @@ def search(query, source):
             continue
         if all(word in name + " " + norm(item["address"]) for word in words):
             matches.append((CATEGORIES[category] not in norm(item["classification"]), code))
-    return {"codes": [code for _, code in sorted(matches)[:limit]], "matches": len(matches)}
+    codes = []
+    seen = {x["code"] for x in saved}
+    manual = [x for x in saved if not x["code"]]
+    for _, code in sorted(matches):
+        candidate = dict(source[code], code=code)
+        if code not in seen and not any(possible_duplicate(candidate, x) for x in manual):
+            codes.append(code)
+        if len(codes) == limit:
+            break
+    return {"codes": codes, "matches": len(matches)}
 
 
 def clean(values, creating=False):
-    allowed = {*CONTACTS, *FLAGS, "state"}
+    allowed = {*CONTACTS, *FLAGS, *presence.TEXT, "state"}
     if creating:
         allowed.update(IDENTITY)
     if not isinstance(values, dict) or set(values) - allowed:
@@ -119,20 +125,32 @@ def clean(values, creating=False):
             if key == "state" and value not in STATES:
                 raise Invalid("Situación web no válida.")
         out[key] = value
-    if creating and not all(norm(out.get(key, "")) for key in ("name", "category", *PLACES)):
-        raise Invalid("Completa nombre, rubro y ubicación.")
+    if creating and not all(norm(out.get(key, "")) for key in ("name", "district")):
+        raise Invalid("Completa el nombre y el distrito o ubicación.")
     return out
+
+
+def possible_duplicate(a, b):
+    if norm(a["district"]) != norm(b["district"]):
+        return False
+    if a["province"] and b["province"] and norm(a["province"]) != norm(b["province"]):
+        return False
+    names = {presence.name(a[k]) for k in ("name", "brand") if a.get(k)}
+    same = any(presence.name(b[k]) in names for k in ("name", "brand") if b.get(k))
+    if a["address"] and b["address"]:
+        return same and presence.street(a["address"]) == presence.street(b["address"])
+    return same
 
 
 def duplicate(a, b):
     # Dos códigos distintos son sedes distintas incluso si comparten central o dominio.
     if a["code"] and b["code"]:
         return a["code"] == b["code"]
-    if any(norm(a[k]) != norm(b[k]) for k in (*PLACES, "name")):
+    if not possible_duplicate(a, b):
         return False
     address, other = norm(a["address"]), norm(b["address"])
     if address or other:
-        return bool(address and address == other)
+        return bool(address and other)
     phones = [re.sub(r"\D", "", x["phone"])[-9:] for x in (a, b)]
     domains = [(urlsplit(x["website"]).hostname or "").removeprefix("www.") for x in (a, b)]
     return bool(domains[0] and domains[0] == domains[1] and len(phones[0]) == 9 and phones[0] == phones[1])
@@ -141,46 +159,116 @@ def duplicate(a, b):
 def record(values, code=""):
     fields = {k: "" for k in (*IDENTITY, *CONTACTS)}
     fields.update({k: False for k in FLAGS})
-    return dict(fields, id=uuid4().hex, version=0, code=code, created=now(), verified="", reviewedAt="",
-                state="UNKNOWN", classification="") | values
+    return presence.expand(dict(fields, id=uuid4().hex, version=0, code=code, created=now(), verified="", reviewedAt="",
+                                state="UNKNOWN", classification="") | values)
 
 
 def write(db, item, changes):
     if any(k in changes and item[k] != changes[k] for k in ("website", "state", "evidence")):
         item["verified"] = now() if changes.get("state", item["state"]) != "UNKNOWN" else ""
-        if not item["verified"] and "evidence" not in changes:
-            item["evidence"] = ""
     if "reviewed" in changes and changes["reviewed"] != item["reviewed"]:
         item["reviewedAt"] = now() if changes["reviewed"] else ""
     item.update(changes)
+    view = presence.present(item)
+    item.update(priority=view["priority"], reason=view["reason"])
     item["version"] += 1
     db.execute("INSERT INTO business(id, data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
                (item["id"], json.dumps(item)))
 
 
+def update(db, item, body, creating=False):
+    values = dict(body["changes"])
+    submitted = values.pop("links", None)
+    changes = clean(values, creating)
+    if submitted is None and any(k in changes for k in LINKS):
+        submitted = [{"url": changes[k], "confirmed": False} for k in LINKS if changes.get(k)]
+        submitted += [l for l in item["links"] if l["url"] not in [item[k] for k in LINKS if k in changes]]
+    if submitted is not None:
+        if not isinstance(submitted, list) or len(submitted) > 30:
+            raise Invalid("Se admiten hasta 30 enlaces por sede.")
+        old = {l["url"]: l for l in item["links"]}
+        links = {}
+        for entry in submitted:
+            try:
+                new = presence.link(entry["url"])
+            except (ValueError, AttributeError, KeyError, TypeError):
+                raise Invalid("Revisa la URL. Usa un dominio público HTTP o HTTPS.")
+            url = new["url"]
+            if url in links or type(entry.get("confirmed")) is not bool:
+                raise Invalid("Enlace duplicado o confirmación incorrecta.")
+            links[url] = old.get(url, new) | {"confirmed": entry["confirmed"]}
+        if any(l["confirmed"] and not links.get(url, {}).get("confirmed") for url, l in old.items()):
+            if body.get("replaceConfirmed") is not True:
+                raise Invalid("Confirma antes de retirar un enlace verificado.")
+        changes["links"] = list(links.values())
+        for k in LINKS:
+            changes[k] = next((l["url"] for l in links.values() if l["kind"] == k.upper()), "")
+    candidate = item | changes
+    level = presence.identity(candidate)[0]
+    if level != "Alta" and any(l["confirmed"] for l in candidate["links"]) and (
+            submitted is not None or any(k in changes for k in (*presence.TEXT, "identityConfirmed"))):
+        raise Invalid("Verifica la sede antes de confirmar enlaces. Revisa nombre, vía, número y distrito.")
+    if any(changes.get(k) and changes[k] != item[k] for k in ("phone", "email", "whatsapp")) and level != "Alta":
+        raise Invalid("Confirma la sede antes de asignar canales comerciales.")
+    write(db, item, changes)
+
+
+def current(rows, body):
+    item = next((x for x in rows if x["id"] == body["id"]), None)
+    if not item or item["version"] != body["version"]:
+        raise Invalid("El negocio cambió en otra ventana. Recarga antes de editar.")
+    return item
+
+
+def read_rows(db):
+    return [presence.expand(json.loads(r[0])) for r in db.execute("SELECT data FROM business ORDER BY rowid")]
+
+
 def execute(body, path=DB):
     action = body["action"]
+    if action == "classify":
+        try:
+            return presence.link(body["url"])
+        except ValueError:
+            raise Invalid("Usa un enlace HTTP o HTTPS con dominio válido.")
     if action == "search":
-        return search(body, registry())
-    if action not in ("list", "add", "save", "import"):
+        saved = []
+        if path.exists():
+            with closing(sqlite3.connect(path)) as db:
+                saved = read_rows(db)
+        return search(body, registry(), saved)
+    if action == "check":
+        # Nunca sostener una transacción durante la consulta a Internet.
+        with closing(sqlite3.connect(path)) as db:
+            item = current(read_rows(db), body)
+        if item["blocked"] or item["closed"] or item["discarded"] or not any(
+                l["url"] == body["url"] and l["kind"] in webcheck.SITES for l in item["links"]):
+            raise Invalid("Selecciona una web guardada en una ficha activa.")
+        try:
+            check = webcheck.check(body["url"])
+        except ValueError:
+            raise Invalid("Destino no admitido o dos consultas en curso.")
+    if action not in ("list", "add", "save", "import", "check"):
         raise Invalid("Acción desconocida.")
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS business(id TEXT PRIMARY KEY, data TEXT NOT NULL)")
-        rows = [json.loads(r[0]) for r in db.execute("SELECT data FROM business ORDER BY rowid")]
+        rows = read_rows(db)
         selected = []
         added = 0
         if action == "save":
-            item = next((x for x in rows if x["id"] == body["id"]), None)
-            if not item or item["version"] != body["version"]:
-                raise Invalid("El negocio cambió en otra ventana. Recarga antes de editar.")
-            write(db, item, clean(body["changes"]))
+            update(db, current(rows, body), body)
+        elif action == "check":
+            item = current(rows, body)
+            for l in item["links"]:
+                if l["url"] == body["url"]:
+                    l["check"] = check
+            write(db, item, {})
         elif action == "add":
-            data = clean(body["changes"], True)
-            item = record({k: data.pop(k, "") for k in IDENTITY})
-            if any(duplicate(item | data, x) for x in rows):
-                raise Invalid("Esta sede ya está guardada. Busca su nombre en Todos.")
-            write(db, item, data)
+            item = record({})
+            update(db, item, body, True)
+            if any(possible_duplicate(item, x) for x in rows):
+                raise Invalid("Posible duplicado en este distrito. Busca en Todos o indica la dirección de la otra sede.")
             rows.append(item)
             selected.append(item["id"])
         elif action == "import":
@@ -190,7 +278,7 @@ def execute(body, path=DB):
                 raise Invalid("Lote incorrecto.")
             for code in codes:
                 item = record(dict(_registry[code], category=body["category"]), code)
-                match = next((x for x in rows if duplicate(item, x)), None)
+                match = next((x for x in rows if duplicate(item, x) or (not x["code"] and possible_duplicate(item,x))), None)
                 if match:
                     selected.append(match["id"])
                     continue
@@ -198,4 +286,5 @@ def execute(body, path=DB):
                 rows.append(item)
                 selected.append(item["id"])
                 added += 1
-        return {"rows": sorted(rows, key=lambda x: x["created"], reverse=True), "selected": selected, "added": added}
+        return {"rows": [presence.present(row) for row in sorted(rows, key=lambda x: x["created"], reverse=True)],
+                "selected": selected, "added": added}

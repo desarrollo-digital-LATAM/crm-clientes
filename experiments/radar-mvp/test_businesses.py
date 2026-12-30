@@ -52,7 +52,8 @@ class Businesses(unittest.TestCase):
         self.assertTrue(item["verified"] and item["reviewedAt"])
         self.assertEqual(item, self.load())
         item = self.save(item, state="UNKNOWN", reviewed=False)
-        self.assertFalse(item["verified"] or item["reviewedAt"] or item["evidence"])
+        self.assertFalse(item["verified"] or item["reviewedAt"])
+        self.assertEqual(item["evidence"], "Fuente de prueba")
         self.assertTrue(item["blocked"] and item["discarded"] and item["favorite"])
 
     def test_concurrent_edit(self):

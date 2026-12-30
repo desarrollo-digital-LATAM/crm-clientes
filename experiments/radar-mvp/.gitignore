@@ -3,4 +3,7 @@
 !radar.py
 !businesses.py
 !test_businesses.py
+!presence.py
+!webcheck.py
+!test_presence.py
 !README.md
