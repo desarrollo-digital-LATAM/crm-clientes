@@ -10,8 +10,28 @@ $log = Join-Path $local 'setup.log'
 $lock = $null
 Push-Location $root
 try {
-    if ((git branch --show-current) -notin 'dev','feature/radar-comercial') {
-        throw 'Usa la rama dev o feature/radar-comercial.'
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        throw 'El CRM local requiere Windows x64.'
+    }
+    if (!(Get-Command node.exe -ErrorAction SilentlyContinue)) {
+        throw 'Instala Node.js 24 LTS con npm desde https://nodejs.org/.'
+    }
+    if ($Action -eq 'start') {
+        foreach ($tool in 'npm.cmd','curl.exe','tar.exe','python.exe') {
+            if (!(Get-Command $tool -ErrorAction SilentlyContinue)) {
+                throw "Falta $tool en PATH. Revisa README.md y vuelve a abrir la consola."
+            }
+        }
+        & node.exe -e "process.exit(process.arch === 'x64' && Number(process.versions.node.split('.')[0]) === 24 ? 0 : 1)"
+        if ($LASTEXITCODE) { throw 'Usa Node.js 24 LTS para Windows x64.' }
+        & python.exe -I -c 'import sys, sqlite3, ssl; sys.exit(sys.version_info < (3, 11))'
+        if ($LASTEXITCODE) { throw 'Instala Python 3.12 desde https://www.python.org/downloads/windows/ con Add python.exe to PATH.' }
+        if (Test-Path '.git') {
+            if (!(Get-Command git.exe -ErrorAction SilentlyContinue) -or
+                (git branch --show-current) -notin 'main','dev','feature/radar-comercial') {
+                throw 'En un clon usa Git y la rama main, dev o feature/radar-comercial.'
+            }
+        }
     }
     if (!(Test-Path $local)) {
         New-Item $local -ItemType Directory | Out-Null
@@ -52,13 +72,6 @@ try {
             & tar.exe -xf $zip -C $local pgsql/bin pgsql/lib pgsql/share pgsql/server_license.txt pgsql/commandlinetools_3rd_party_licenses.txt 2>> $log
             if ($LASTEXITCODE) { throw 'Fallo la extraccion de PostgreSQL.' }
             Remove-Item -LiteralPath $zip
-        }
-        foreach ($app in 'backend','frontend') {
-            if (!(Test-Path "$app/node_modules/.package-lock.json")) {
-                Write-Host "$app     Preparando dependencias..."
-                & npm.cmd ci --prefix $app --ignore-scripts --no-audit --no-fund *> "$local\$app-install.log"
-                if ($LASTEXITCODE) { throw "Fallo la instalacion de $app. Consulta .crm-local." }
-            }
         }
     }
     & node.exe "$PSScriptRoot\local\crm.cjs" $Action

@@ -4,6 +4,9 @@ node_modules/
 
 # Environment files and secrets
 .crm-local/
+*.sqlite
+*.sqlite-*
+CRM-Clientes-Windows*.zip
 docs/radar/capturas-*/
 docs/radar/00_AUDITORIA_INICIAL.md
 docs/radar/01A_ENTORNO_LOCAL.md

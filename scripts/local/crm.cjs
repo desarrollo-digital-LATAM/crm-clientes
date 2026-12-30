@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
-const { randomBytes } = require('node:crypto');
+const { createHash, randomBytes } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 const net = require('node:net');
 const root = path.resolve(__dirname, '../..');
@@ -154,6 +154,22 @@ function demoAccess() {
   return [email, password];
 }
 
+function install(name) {
+  const cwd = path.join(root, name);
+  const marker = path.join(cwd, 'node_modules/.crm-lock');
+  const hash = createHash('sha256').update(fs.readFileSync(path.join(cwd,'package-lock.json'))).digest('hex');
+  if (fs.existsSync(path.join(cwd,'node_modules/.package-lock.json')) &&
+      fs.existsSync(marker) && fs.readFileSync(marker,'utf8') === hash) return;
+  console.log(`${name}     Preparando dependencias...`);
+  run(env.ComSpec, ['/d','/c','npm.cmd ci --include=dev --ignore-scripts --no-audit --no-fund'], {cwd});
+  fs.writeFileSync(marker,hash);
+}
+
+function backupBusinesses() {
+  if (!fs.existsSync(file('negocios.sqlite'))) return;
+  run('python.exe', ['-I',path.join(__dirname,'backup-businesses.py')]);
+}
+
 async function reset() {
   identity();
   const { PrismaClient } = require('../../backend/node_modules/@prisma/client');
@@ -263,6 +279,7 @@ async function optionalRadar(mode) {
     if (mode === 'status') {
       const active = owner('radar','listener') && await health('radar');
       console.log(`Radar MVP   ${active ? 'Activo' : 'Detenido'}`);
+      return active;
     }
   } catch (error) {
     log(`Radar: ${error instanceof LocalError ? error.message : error.name}`);
@@ -282,15 +299,23 @@ async function status() {
     up += Number(ok);
     if (running && !ok) process.exitCode = 1;
   }
-  if (!qa) await optionalRadar('status');
+  const radar = qa || await optionalRadar('status');
   if (up === 3) console.log(`CRM local   ${url('frontend')}/login`);
+  if (up === 3 && !radar) {
+    console.error('Captacion no disponible. Revisa Python, el puerto 45438 y .crm-local/radar.log. Vuelve a iniciar el CRM.');
+    process.exitCode = 1;
+    return false;
+  }
   if (up && up !== 3) process.exitCode = 1;
   console.log(up === 3 ? 'Listo para usar.' : process.exitCode ? 'Estado incompleto. Usa stop y luego start.' : 'CRM local detenido.');
   return up === 3;
 }
 
 async function main() {
-  check(['dev','feature/radar-comercial'].includes(run('git',['branch','--show-current'],{quiet:true})), 'Rama incorrecta.');
+  // A ZIP has no .git. Retain branch restrictions for operations on a checkout.
+  if (action !== 'stop' && action !== 'status' && fs.existsSync(path.join(root,'.git'))) {
+    check(['dev','main','feature/radar-comercial'].includes(run('git',['branch','--show-current'],{quiet:true})), 'Rama incorrecta.');
+  }
   if (fs.existsSync(file('cluster.json'))) load();
   if (action === 'status') return status();
   if (action === 'stop') {
@@ -300,6 +325,8 @@ async function main() {
       identity('postgres');
       run(bin('pg_ctl'),['stop','-D',data,'-m','fast','-w']);
     }
+    if (fs.existsSync(file('radar.json'))) throw new LocalError('No se pudo confirmar el cierre de Captacion.');
+    backupBusinesses();
     return status();
   }
   if (qa) {
@@ -335,6 +362,11 @@ async function main() {
       return status();
     }
     for (const name of apps) check(await free(ports[name]), `Puerto ${ports[name]} ocupado. No se cerro ningun proceso.`);
+    if (!qa) {
+      check(await free(ports.radar) || owner('radar','listener'), 'Puerto 45438 ocupado. No se cerro ningun proceso.');
+      backupBusinesses();
+      for (const name of apps) install(name);
+    }
     if (await free(pgPort)) {
       if (!key) { initialize(); load(); }
       check(fs.realpathSync.native(data).toLowerCase() === data.toLowerCase(), 'Datos redirigidos.');
@@ -343,6 +375,7 @@ async function main() {
     } else check(key && fs.existsSync(file('data/postmaster.pid')), 'Puerto de PostgreSQL ocupado.');
     provision();
     console.log('PostgreSQL  Verificado. Preparando el CRM...');
+    console.log('CRM         Compilando aplicaciones y preparando la base local...');
     npm('backend','build');
     identity();
     run(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy'],
