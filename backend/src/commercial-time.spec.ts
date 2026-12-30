@@ -3,6 +3,7 @@ import { commercialInstant, limaDay } from './commercial-time';
 it.each([
   ['2030-12-31T23:59', '2031-01-01T04:59:00.000Z'],
   ['2031-01-01T00:00', '2031-01-01T05:00:00.000Z'],
+  ['2031-01-01', '2031-01-01T05:00:00.000Z'],
   ['2032-02-29T10:00', '2032-02-29T15:00:00.000Z'],
   ['2032-02-29T10:00:07.123Z', '2032-02-29T10:00:07.123Z'],
 ])('accepts commercial time or explicit offset: %s', (value, expected) => {

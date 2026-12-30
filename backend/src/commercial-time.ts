@@ -11,8 +11,11 @@ export function limaDay(now: Date) {
 }
 
 // Older forms sent datetime-local. Explicit offsets always take precedence.
+export const instantPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/i;
+
 export function withLimaOffset({ value }: { value: unknown }) {
   if (typeof value !== 'string') return value;
+  if (/^\d{4}-\d\d-\d\d$/.test(value)) return `${value}T00:00-05:00`;
   return /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(value)
     ? `${value}-05:00` : value;
 }
@@ -20,6 +23,6 @@ export function withLimaOffset({ value }: { value: unknown }) {
 export function commercialInstant(input: { value: unknown }) {
   const value = withLimaOffset(input);
   if (typeof value !== 'string') return value;
-  return isISO8601(value, { strict: true }) && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/i.test(value)
+  return isISO8601(value, { strict: true }) && instantPattern.test(value)
     ? new Date(value) : new Date(NaN);
 }
