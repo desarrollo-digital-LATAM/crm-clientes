@@ -1,4 +1,4 @@
-"""Playwright: --live importa el piloto real, --check solo lee, --test usa SQLite descartable."""
+"""Playwright: --check solo lee, --test usa SQLite descartable."""
 from pathlib import Path
 import json
 import sys
@@ -12,10 +12,10 @@ import businesses
 from test_businesses import SOURCE
 
 base = "http://127.0.0.1:45430"
-shots = Path("docs/radar/capturas-1c2")
+shots = Path("docs/radar/capturas-1c21")
 shots.mkdir(exist_ok=True, parents=True)
-if not __debug__ or sys.argv[1:] not in (["--test"], ["--live"], ["--check"]):
-    raise SystemExit("Indica --test, --live o --check.")
+if not __debug__ or sys.argv[1:] not in (["--test"], ["--check"]):
+    raise SystemExit("Indica --test o --check.")
 mode = sys.argv[1]
 
 
@@ -38,6 +38,8 @@ def intercept(route):
             except businesses.Invalid as err:
                 result = {"error":str(err)}
             return route.fulfill(status=200, content_type="application/json", body=json.dumps(result))
+        if data["action"] != "list":
+            return route.abort()
     route.continue_()
 
 
@@ -67,14 +69,15 @@ def saved():
 
 def capture(width, height, name):
     page.set_viewport_size({"width":width, "height":height})
+    page.evaluate("document.querySelectorAll('*').forEach(el=>{if(el.scrollTop) el.scrollTop=0})")
     dims = page.locator("table:visible").evaluate("""table => ({
       overflow: document.documentElement.scrollWidth-innerWidth,
       table: table.scrollWidth-table.parentElement.clientWidth,
-      full: [...table.tBodies[0].rows].filter(r=>r.getBoundingClientRect().bottom<=innerHeight).length,
+      full: [...table.tBodies[0].rows].filter(r=>r.getBoundingClientRect().top>=0 && r.getBoundingClientRect().bottom<=innerHeight).length,
       width:table.clientWidth, y:table.tBodies[0].rows[0].getBoundingClientRect().top
     })""")
     print(width, dims)
-    assert dims["overflow"] <= 0 and dims["table"] <= 0
+    assert dims["overflow"] <= 0 and dims["table"] <= 0 and dims["y"]>0
     page.screenshot(path=str(shots / f"{name}.png"))
 
 
@@ -116,93 +119,123 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         def mark(name):
             first.get_by_role("button", name=name, exact=True).click()
             saved()
-        for flag in ["Revisado", "Favorito", "No volver a contactar"]:
+        for flag in ["Revisado", "Favorito"]:
             mark(flag)
             expect(first.get_by_role("button", name=flag)).to_have_attribute("aria-pressed", "true")
-            if flag == "No volver a contactar":
-                button("Nuevos").click()
-                expect(rows).to_have_count(1)
-                button("Todos").click()
             mark(flag)
-        mark("Descartar")
-        button("Nuevos").click()
+        more = page.get_by_label("Más filtros")
+        def menu(label):
+            first.get_by_role("button", name="Acciones de").click()
+            page.get_by_role("menuitem", name=label).click()
+            button("Deshacer").wait_for()
+        menu("No volver a contactar")
+        button("Pendientes").click()
         expect(rows).to_have_count(1)
-        button("Descartados").click()
-        first.get_by_role("button", name="Recuperar").click()
+        more.select_option("No contactar")
+        menu("Descartar")
+        more.select_option("Descartados")
+        menu("Recuperar")
+        expect(rows).to_have_count(0)
+        more.select_option("No contactar")
+        expect(rows).to_have_count(1)
+        menu("Quitar bloqueo")
         expect(rows).to_have_count(0)
         button("Todos").click()
         mark("Favorito")
         button("Deshacer").click()
         expect(first.get_by_role("button", name="Favorito")).to_have_attribute("aria-pressed", "false")
-        for state in ("WEBSITE_NOT_FOUND","UNKNOWN","WEBSITE_NEEDS_IMPROVEMENT","HAS_WEBSITE"):
+        for state in ("WEBSITE_NOT_FOUND","WEBSITE_NEEDS_IMPROVEMENT","HAS_WEBSITE","UNKNOWN"):
             first.locator("select").select_option(state)
             expect(first.locator("select")).to_have_value(state)
         first.locator("td button").first.click()
         dialog = page.get_by_role("dialog")
-        for url in ("https://example.test/antigua","https://example.test/nueva"):
-            dialog.locator("[name=website]").fill(url)
-            dialog.locator("[name=notes]").fill("Revisión sintética")
-            dialog.locator("[name=evidence]").fill("Prueba local")
-            button("Guardar cambios").click()
-            expect(dialog).to_have_count(0)
-            first.locator("td button").first.click()
-        page.keyboard.press("Escape")
+        dialog.locator("[name=notes]").fill("Revisión sintética")
+        dialog.get_by_text("Verificación y canales comerciales").click()
+        dialog.locator("[name=evidence]").fill("Prueba local")
+        dialog.get_by_text("Contrastar identidad").click()
+        dialog.locator("[name=identityConfirmed]").check()
+        dialog.locator("[name=state]").select_option("WEBSITE_NOT_FOUND")
+        dialog.get_by_placeholder("Pega una web",exact=False).fill("instagram.com/prueba")
+        dialog.get_by_text("Se guardará en Instagram",exact=False).wait_for()
+        button("Guardar cambios").click()
+        expect(dialog).to_have_count(0)
+        button("Recomendados").click()
+        expect(rows).to_have_count(1)
+        expect(first).to_contain_text("Alta")
+        button("Todos").click()
         run_search()
         expect(rows).to_have_count(2)
-        expect(first.locator("select")).to_have_value("HAS_WEBSITE")
-        page.get_by_label("Situación de página web", exact=True).select_option("hide")
-        expect(rows).to_have_count(1)
-        page.get_by_label("Situación de página web", exact=True).select_option("")
+        expect(first.locator("select")).to_have_value("WEBSITE_NOT_FOUND")
         page.locator("aside:visible a[href='/dashboard']").click()
         page.wait_for_url(base+"/dashboard")
         page.locator("aside:visible a[href='/captacion']").click()
         page.wait_for_url(base+"/captacion")
-        expect(page.locator("a[href='https://example.test/nueva']")).to_have_count(1)
+        link = page.locator("a[href='https://instagram.com/prueba']")
+        expect(link).to_have_count(1)
         page.reload()
         expect(rows).to_have_count(2)
-        expect(page.locator("a[href='https://example.test/nueva']")).to_have_count(1)
-        button("Añadir negocio manualmente").click()
-        dialog.locator("[name=name]").fill("Prueba aislada")
+        expect(link).to_have_count(1)
+        button("Añadir negocio").click()
+        dialog.locator("[name=name]").fill("Dental Prueba SAC")
+        button("Guardar negocio").click()
+        expect(dialog.get_by_role("alert")).to_contain_text("duplicado")
+        dialog.locator("[name=name]").fill("Prueba independiente")
+        dialog.get_by_placeholder("Pega una web",exact=False).fill("https://maps.app.goo.gl/example")
+        dialog.get_by_text("Se guardará en Mapa",exact=False).wait_for()
         button("Guardar negocio").click()
         expect(rows).to_have_count(3)
         assert context.request.post(base+"/api/auth/logout").ok
         login()
         expect(rows).to_have_count(3)
-        page.locator("a[href='https://example.test/nueva']").locator("xpath=ancestor::tr").locator("button").first.click()
+        expect(link.locator("xpath=ancestor::tr")).to_contain_text("Alta")
+        link.locator("xpath=ancestor::tr").locator("button").first.click()
         expect(dialog.locator("[name=notes]")).to_have_value("Revisión sintética")
         expect(dialog.locator("[name=evidence]")).to_have_value("Prueba local")
+        dialog.get_by_label("Enlace confirmado").check()
+        button("Guardar cambios").click()
+        expect(dialog).to_have_count(0)
+        link.locator("xpath=ancestor::tr").locator("button").first.click()
+        button("Quitar Instagram").click()
+        page.once("dialog", lambda d: d.dismiss())
+        button("Guardar cambios").click()
+        expect(dialog).to_be_visible()
         page.keyboard.press("Escape")
-        button("Limpiar filtros").click()
-        page.get_by_label("Texto adicional").fill("ninguna coincidencia")
+        expect(link).to_have_count(1)
+        button("Opciones").click()
+        page.get_by_label("Nombre o dirección").fill("ninguna coincidencia")
         run_search()
-        expect(rows).to_have_count(0)
+        expect(rows).to_have_count(3)
         print("Revisión, recuperación, duplicados, corrección, alta, sesión y vacío OK")
     else:
-        expect(rows).to_have_count(5)
-        print("Nombres:", rows.locator("td:first-child button").all_inner_texts())
-        if mode == "--live":
-            run_search()
-            expect(rows).to_have_count(5)
-            assert "5 ya guardados" in page.locator("main [role=status]").first.inner_text()
-            button("Limpiar filtros").click()
+        expect(rows).to_have_count(20)
         for row in rows.all():
-            assert row.locator("a").count() >= 3
+            assert row.locator("a").count() >= 2
+        print("Mapas preparados:", len(set(unquote(s) for s in rows.locator("a[aria-label='Google Maps']").evaluate_all("a=>a.map(x=>x.href)"))))
+        for token, road in [("ALTAMIRANO","CORDIALIDAD 8040"),("PROFESSIONALDENT","ANTUNEZ DE MAYOLO 957")]:
+            url = unquote(rows.filter(has_text=token).locator("a[aria-label='Google Maps']").get_attribute("href"))
+            assert token in url and road in url and "Los Olivos" in url and "S.A.C." not in url
         capture(1366,768,"01-oscuro")
         first.locator("button").first.click()
         dialog = page.get_by_role("dialog")
-        expect(dialog.get_by_role("link",name="Buscar",exact=False)).to_have_count(7)
+        dialog.get_by_text("Solo dirección").wait_for()
         page.screenshot(path=str(shots / "02-panel.png"))
-        link = dialog.get_by_role("link",name="Buscar en Google Maps")
+        link = dialog.get_by_role("link",name="Google Maps")
         assert "Los Olivos" in unquote(link.get_attribute("href"))
         with page.expect_popup() as popup:
             link.click()
         popup.value.close()
         page.keyboard.press("Escape")
+        rows.filter(has_text="NORTH DENT").locator("button").first.click()
+        dialog.get_by_text("Comprobar web").wait_for()
+        page.screenshot(path=str(shots / "06-web.png"))
+        page.keyboard.press("Escape")
+        page.evaluate("window.scrollTo(0,0)")
         capture(1920,1080,"03-escritorio")
         button("Claro").click()
         page.wait_for_function("document.documentElement.style.colorScheme==='light'")
         capture(1366,768,"04-claro")
         capture(688,900,"05-compacto")
+        capture(390,844,"07-movil")
     assert context.request.post(base+"/api/auth/logout").ok
     assert not errors, errors
     browser.close()

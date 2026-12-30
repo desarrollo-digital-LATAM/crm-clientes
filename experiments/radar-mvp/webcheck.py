@@ -114,6 +114,7 @@ def get(u):
 def inspect(url):
     result = dict(status="UNKNOWN", reason="Resultado inconcluso", redirects=[], title="", http=None)
     try:
+        initial = parse(url).hostname.removeprefix("www.")
         for hop in range(4):
             u = parse(url)
             kind = classify(url)
@@ -143,6 +144,8 @@ def inspect(url):
                 return result | dict(reason="Sin título HTML comprobable")
             if u.scheme == "http":
                 return result | dict(status="ISSUE", reason="La página se sirve sin HTTPS")
+            if u.hostname.removeprefix("www.") != initial:
+                return result | dict(reason="Dominio distinto: confirma la identidad del destino")
             return result | dict(status="OK", reason="Web accesible")
     except ValueError:
         return result | dict(reason="Destino no admitido o redirección insegura")

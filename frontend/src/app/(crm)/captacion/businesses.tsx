@@ -12,6 +12,14 @@ const places = {department: 'Departamento', province: 'Provincia', district: 'Di
 const choices = ['Clínicas dentales', 'Ópticas', 'Laboratorios clínicos'];
 const message = (e: unknown) => e instanceof Error ? e.message : 'No se pudo completar la acción.';
 
+function Location({item}:{item:Business}) {
+  const street=(item.searchStreet || item.province).toLocaleLowerCase('es-PE');
+  const suffix=street.match(/\s(?:mz[a]?\.?\s.{1,12}|\d+[a-z]?)$/)?.[0] ?? '';
+  return <td><div className={css.street} title={item.address}>
+    <span>{street.slice(0,street.length-suffix.length)}</span>{suffix && <strong>{suffix}</strong>}
+  </div><div className={css.muted}>{item.district}</div></td>;
+}
+
 export function Businesses() {
   const [rows, setRows] = useState<Business[]>([]);
   const [query, setQuery] = useState(initial);
@@ -154,7 +162,7 @@ export function Businesses() {
           return <tr key={b.id}>
             <td><button className={css.name} onClick={() => open(b)}>{b.name}</button>
               {b.priority==='Excluido' && <div className="text-xs text-[var(--warning)]">{[b.discarded && 'Descartado',b.blocked && 'No contactar',b.closed && 'Cerrado'].filter(Boolean).join(' · ')}</div>}</td>
-            <td><div className={css.street} title={b.address}>{b.searchStreet || b.province}</div><div className={css.muted}>{b.district}</div></td>
+            <Location item={b}/>
             <td>{tools.map(([label,url],i) => <a key={label} className={css.icon} aria-label={label} title={label} href={url} target="_blank" rel="noreferrer">
               {i === 0 ? <MapPin size={17}/> : <Search size={17}/>}</a>)}
               {links.slice(0,2).map(l=>{

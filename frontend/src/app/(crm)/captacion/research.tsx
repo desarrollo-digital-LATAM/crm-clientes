@@ -66,7 +66,7 @@ export function Research({item, defaults, error, busy, close, save, check}: Prop
           </section>
           <div className={css.pair}>
             <div><strong>Identidad · {item.identity}</strong><p className={css.muted}>{item.matchReason}</p></div>
-            <label>Situación web<select name="state" defaultValue={item.state}>
+            <label>Situación web · manual<select name="state" defaultValue={item.state}>
               {Object.entries(states).map(([key,label])=><option key={key} value={key}>{label}</option>)}
             </select></label>
           </div>

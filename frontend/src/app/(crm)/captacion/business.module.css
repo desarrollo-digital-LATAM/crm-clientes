@@ -43,7 +43,9 @@
 .tableBox th:nth-child(n+6) { width: 69px; }
 .tableBox th:last-child {width:64px;}
 .tableBox th:nth-child(n+6) {font-size:12px;}
-.street {font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.street {display:flex;gap:4px;font-size:13px;text-transform:capitalize;white-space:nowrap;}
+.street span {overflow:hidden;text-overflow:ellipsis;}
+.street strong {font-weight:600;text-transform:uppercase;}
 .priority {font-weight:500;color:var(--muted-foreground);font-size:13px;padding:6px 0;}
 .priority:is([data-rank="Alta"],[data-rank="Muy alta"]) {color:var(--primary);font-weight:700;}
 .priority[data-rank="Media"] {color:var(--foreground);font-weight:600;}
@@ -56,6 +58,7 @@
 .name { text-align: left; font-size: 13px; font-weight: 600; line-height: 1.4; }
 .name:hover { text-decoration: underline; color: var(--primary); }
 .icon { position: relative; vertical-align: middle; width: 32px; height: 32px; color: var(--muted-foreground); }
+.tableBox td:nth-child(3) .icon {width:30px;}
 .icon[title]:is(:hover,:focus-visible)::after {
   content: attr(title); position: absolute; z-index: 2; bottom: 100%; right: 0;
   padding: 4px 8px; font-size: 12px; white-space: nowrap; background: var(--foreground); color: var(--surface); border-radius: 5px;
@@ -89,7 +92,7 @@
   .tableBox td:first-child { flex: 1 1 65%; }
   .tableBox td:nth-child(2) { width: 30%; font-size: 13px; }
   .tableBox td:nth-child(4) { width: 165px; }
-  .icon { width: 36px; height: 36px; }
+  .icon, .tableBox td:nth-child(3) .icon { width: 36px; height: 36px; }
   .tableBox td:nth-child(3) .icon::after { right: auto; left: 0; }
 }
 @container (max-width: 560px) {
@@ -101,6 +104,6 @@
   .bar .fields { margin-left: 0; }
   .bar .fields :is(input:not([type=checkbox]),select) { flex: 1 1 145px; }
   .actions .button, .actions .primary { flex-grow: 1; }
-  .icon { height: 42px; width: 42px; }
+  .icon, .tableBox td:nth-child(3) .icon { height: 42px; width: 42px; }
 }
 @media(max-width:480px){.pair{grid-template-columns:1fr;}.sheet{grid-template-columns:minmax(0,1fr);}}
