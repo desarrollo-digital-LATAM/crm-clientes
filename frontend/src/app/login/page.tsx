@@ -1,61 +1,19 @@
-'use client';
+import { headers } from 'next/headers';
+import LoginForm from './login-form';
 
-import { FormEvent, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { login } from '../../lib/api/auth';
-import { ApiError } from '../../lib/api/client';
-import { Brand } from '../../components/brand';
-import { inputClass, PasswordInput } from '../../components/users/password-input';
+export default async function LoginPage() {
+  const request = await headers();
+  const host = '127.0.0.1:45430';
+  const email = process.env.CRM_DEMO_EMAIL;
+  const password = process.env.CRM_DEMO_PASSWORD;
+  const local = process.env.CRM_LOCAL_ONLY === '1' && !process.env.VERCEL
+    && process.env.BACKEND_URL === 'http://127.0.0.1:45431'
+    && request.get('host') === host
+    && (request.get('x-forwarded-host') ?? host) === host
+    && ['none', 'same-origin'].includes(request.get('sec-fetch-site') ?? 'none');
 
-export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (loading) return;
-    setError(null);
-    setLoading(true);
-
-    try {
-      await login(email.trim(), password);
-      router.replace('/dashboard');
-      router.refresh();
-    } catch (loginError) {
-      if (loginError instanceof ApiError && loginError.status === 401) setError('Correo o contraseña incorrectos.');
-      else if (loginError instanceof ApiError && loginError.status === 429) setError('Demasiados intentos. Espera un minuto e intenta nuevamente.');
-      else if (loginError instanceof ApiError && loginError.status === 408) setError('El servidor tardó demasiado. Intenta nuevamente.');
-      else setError('No pudimos conectar con el servidor. Verifica tu conexión e intenta nuevamente.');
-    } finally {
-      setLoading(false);
-    }
+  if (local && email === 'admin@example.test' && password && /^[a-f0-9]{24}$/.test(password)) {
+    return <LoginForm demo={{ email, password }} />;
   }
-
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-slate-900">
-      <title>Iniciar sesión | CRM Clientes</title>
-      <section className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <Brand />
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Iniciar sesión</h1>
-        <p className="mt-2 text-sm text-slate-600">Accede al espacio interno del equipo.</p>
-        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-          <label className="block text-sm font-medium">
-            Correo electrónico
-            <input className={`${inputClass} mt-2`} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" />
-          </label>
-          <label className="block text-sm font-medium">
-            Contraseña
-            <PasswordInput id="login-password" value={password} onChange={setPassword} autoComplete="current-password" />
-          </label>
-          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-          <button className="w-full rounded-lg bg-slate-900 px-4 py-2.5 font-medium text-white disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={loading}>
-            {loading ? 'Validando...' : 'Iniciar sesión'}
-          </button>
-        </form>
-      </section>
-    </main>
-  );
+  return <LoginForm />;
 }

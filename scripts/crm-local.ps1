@@ -10,8 +10,8 @@ $log = Join-Path $local 'setup.log'
 $lock = $null
 Push-Location $root
 try {
-    if ((git branch --show-current) -ne 'feature/radar-comercial') {
-        throw 'Usa el worktree de feature/radar-comercial.'
+    if ((git branch --show-current) -notin 'dev','feature/radar-comercial') {
+        throw 'Usa la rama dev o feature/radar-comercial.'
     }
     if (!(Test-Path $local)) {
         New-Item $local -ItemType Directory | Out-Null

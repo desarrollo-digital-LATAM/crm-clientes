@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 base = 'http://127.0.0.1:45430'
 if not __debug__:
     raise RuntimeError('QA requiere las aserciones de Python activas.')
-shots = Path('docs/radar/capturas-1b')
+shots = Path('.crm-local/capturas-qa')
 shots.mkdir(exist_ok=True)
 email, password = sys.stdin.read().splitlines()
 errors = []
@@ -222,8 +222,25 @@ with sync_playwright() as pl:
     page.on('pageerror',lambda err:errors.append(type(err).__name__))
     page.goto(base+'/usuarios')
     page.wait_for_url(base+'/login')
-    page.locator('input[type=email]').fill(email)
-    page.locator('#login-password').fill(password)
+    panel = page.get_by_role('complementary', name='Acceso de prueba')
+    panel.wait_for()
+    assert page.locator('main').evaluate("e => getComputedStyle(e).colorScheme") == 'dark'
+    assert panel.bounding_box()['x'] > page.locator('form').bounding_box()['x']
+    size(390,844)
+    assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
+    assert panel.bounding_box()['y'] > page.locator('form').bounding_box()['y']
+    size(1366,768)
+    # Intercept copy operations so QA never modifies the owner's clipboard.
+    page.evaluate("() => { navigator.clipboard.writeText = async value => { window.copied = value } }")
+    for label,expected in [('correo electrónico', email), ('contraseña', password)]:
+        button('Copiar '+label).click()
+        assert page.evaluate('window.copied') == expected
+    for headers in [{'Sec-Fetch-Site':'cross-site'}, {'X-Forwarded-Host':'example.test'}]:
+        response = page.request.get(base+'/login',headers=headers)
+        assert password not in response.text()
+    button('Rellenar ambos campos').click()
+    assert page.locator('input[type=email]').input_value() == email
+    assert page.locator('#login-password').input_value() == password
     page.locator('button[type=submit]').click()
     page.wait_for_url(base+'/dashboard')
     review()

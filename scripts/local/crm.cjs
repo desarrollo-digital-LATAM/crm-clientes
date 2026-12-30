@@ -147,14 +147,19 @@ function checkRouting() {
     rules[0].destination === `${url('backend')}/api/:path*`, 'Reenvio del frontend fuera del entorno local.');
 }
 
+function demoAccess() {
+  const [email, password] = read('acceso.txt').split(/\r?\n/);
+  check(email === 'admin@example.test' && /^[a-f0-9]{24}$/.test(password), 'Acceso de prueba invalido.');
+  return [email, password];
+}
+
 async function reset() {
   identity();
   const { PrismaClient } = require('../../backend/node_modules/@prisma/client');
   const { hashPassword } = require('../../backend/dist/auth/password');
   const prisma = new PrismaClient({ datasourceUrl:appUrl });
   try {
-    const [email, password] = read('acceso.txt').split(/\r?\n/);
-    check(email === 'admin@example.test' && /^[a-f0-9]{24}$/.test(password), 'Acceso de prueba invalido.');
+    const [, password] = demoAccess();
     const fixtures = require('./fixtures.cjs')(await hashPassword(password), await hashPassword(token()));
     await prisma.$transaction(async tx => {
       const [id] = await tx.$queryRaw`SELECT current_database() AS db, current_user AS role,
@@ -194,15 +199,27 @@ function inspect(name, pid, stamp, mode) {
 async function health(name) {
   try {
     const res = await fetch(url(name) + (name === 'backend' ? '/api/auth/me' : '/login'),
-      { redirect:'error', signal:AbortSignal.timeout(7000) });
-    return res.status === (name === 'backend' ? 401 : 200);
-  } catch { return false; }
+      { redirect:'error', headers:{ connection:'close' }, signal:AbortSignal.timeout(7000) });
+    await res.body?.cancel();
+    const ok = res.status === (name === 'backend' ? 401 : 200);
+    if (!ok) log(`health ${name}: HTTP ${res.status}`);
+    return ok;
+  } catch (error) {
+    log(`health ${name}: ${error.cause?.code ?? error.name}`);
+    return false;
+  }
 }
 async function launch(name) {
   const args = [entry(name)];
-  if (name === 'frontend') args.push('start','-H',host,'-p',String(ports[name]));
+  const vars = appEnv(name);
+  if (name === 'frontend') {
+    args.push('start','-H',host,'-p',String(ports[name]));
+    // Only the verified loopback process gets the synthetic login, never the build.
+    const [email, password] = demoAccess();
+    Object.assign(vars, { CRM_LOCAL_ONLY:'1', CRM_DEMO_EMAIL:email, CRM_DEMO_PASSWORD:password });
+  }
   const fd = fs.openSync(file(`${name}.log`),'a');
-  const child = spawn(process.execPath,args,{cwd:path.join(root,name),env:{...env,...appEnv(name)},
+  const child = spawn(process.execPath,args,{cwd:path.join(root,name),env:{...env,...vars},
     detached:true,windowsHide:true,stdio:['ignore',fd,fd]});
   fs.closeSync(fd);
   child.unref();
@@ -235,7 +252,7 @@ async function status() {
 }
 
 async function main() {
-  check(run('git',['branch','--show-current'],{quiet:true}) === 'feature/radar-comercial', 'Rama incorrecta.');
+  check(['dev','feature/radar-comercial'].includes(run('git',['branch','--show-current'],{quiet:true})), 'Rama incorrecta.');
   if (fs.existsSync(file('cluster.json'))) load();
   if (action === 'status') return status();
   if (action === 'stop') {
@@ -252,7 +269,7 @@ async function main() {
     try {
       check(await prepare(), 'No se verificaron ambos servidores locales.');
       const tests = require('./verify.cjs');
-      const access = read('acceso.txt').split(/\r?\n/);
+      const access = demoAccess();
       const ui = run('python', ['-X','utf8','scripts/local/browser.py'], { input:access.join('\n') });
       console.log(ui);
       await tests.flow(url('frontend'), access, log, true);
@@ -288,7 +305,7 @@ async function main() {
     identity();
     run(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy'],
       {cwd:path.join(root,'backend'),vars:appEnv('backend')});
-    if (qa || !fs.existsSync(file('seeded'))) await reset();
+    if (created) await reset();
     else check(read('seeded') === cluster, 'Marca de datos distinta al cluster local.');
     npm('frontend','build');
     checkRouting();
@@ -307,7 +324,7 @@ async function main() {
   check(owner('frontend','listener') && owner('backend','listener'), 'Servicios sin verificar.');
   checkRouting();
   identity();
-  await tests.flow(url('frontend'), read('acceso.txt').split(/\r?\n/), log);
+  await tests.flow(url('frontend'), demoAccess(), log);
   console.log('Verificacion tecnica y funcional correcta.');
 }
 
