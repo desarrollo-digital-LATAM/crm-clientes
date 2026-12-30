@@ -8,10 +8,11 @@ import { NotificationBell } from '../notifications/notification-bell';
 
 export function AppHeader({ user, onMenu }: { user: { name: string | null; email: string }; onMenu: () => void }) {
   const pathname = usePathname();
-  const title = pathname.startsWith('/leads') ? 'Leads' : pathname.startsWith('/clientes') ? 'Clientes' : pathname.startsWith('/notificaciones') ? 'Notificaciones' : pathname.startsWith('/usuarios') ? 'Usuarios' : 'Dashboard';
+  const title = pathname.startsWith('/leads') ? 'Prospectos' : pathname.startsWith('/clientes') ? 'Clientes' : pathname.startsWith('/notificaciones') ? 'Notificaciones' : pathname.startsWith('/usuarios') ? 'Usuarios' : pathname.startsWith('/recordatorios') ? 'Recordatorios' : 'Inicio';
 
   return (
     <header className="flex min-h-[76px] items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-5 sm:px-10">
+      <title>{`${title} | CRM Clientes`}</title>
       <button type="button" onClick={onMenu} className="rounded-md p-2.5 text-[var(--muted-foreground)] hover:bg-[var(--muted)] lg:hidden" aria-label="Abrir menú">
         <Menu size={21} />
       </button>

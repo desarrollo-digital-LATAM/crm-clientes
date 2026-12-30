@@ -41,7 +41,7 @@ export class LeadsService {
       include: leadInclude,
     });
 
-    await this.notifySafely({ userId: assignedUserId, type: 'NEW_LEAD', title: 'Nuevo Lead recibido', message: `Se creó el Lead ${lead.name}.`, href: `/leads/${lead.id}`, dedupeKey: `NEW_LEAD:${lead.id}` });
+    await this.notifySafely({ userId: assignedUserId, type: 'NEW_LEAD', title: 'Nuevo prospecto recibido', message: `Se creó el prospecto ${lead.name}.`, href: `/leads/${lead.id}`, dedupeKey: `NEW_LEAD:${lead.id}` });
     return this.serializeLead(lead);
   }
 
@@ -109,7 +109,7 @@ export class LeadsService {
 
   async findOne(id: string) {
     const lead = await this.prisma.lead.findUnique({ where: { id }, include: leadInclude });
-    if (!lead) throw new NotFoundException('Lead no encontrado.');
+    if (!lead) throw new NotFoundException('Prospecto no encontrado.');
     return this.serializeLead(lead);
   }
 
@@ -139,13 +139,13 @@ export class LeadsService {
     const { lead, current } = await this.prisma.$transaction(async (tx) => {
       await lockLead(tx, id);
       const current = await tx.lead.findUnique({ where: { id }, include: leadInclude });
-      if (!current) throw new NotFoundException('Lead no encontrado.');
+      if (!current) throw new NotFoundException('Prospecto no encontrado.');
       if (current.client && nextStatus !== undefined && nextStatus !== LeadStatus.WON) {
         throw new ConflictException('Un prospecto convertido debe conservar el estado Ganado.');
       }
       const email = dto.email === undefined ? current.email : dto.email;
       const phone = dto.phone === undefined ? current.phone : dto.phone;
-      if (!email && !phone) throw new BadRequestException('El lead debe conservar un correo electrónico o un teléfono.');
+      if (!email && !phone) throw new BadRequestException('El prospecto debe conservar un correo electrónico o un teléfono.');
       const lead = await tx.lead.update({ where: { id }, data, include: leadInclude });
       if (nextStatus !== undefined && nextStatus !== current.status) {
         await tx.leadActivity.create({
@@ -155,10 +155,10 @@ export class LeadsService {
       return { lead, current };
     });
     if (dto.assignedUserId && dto.assignedUserId !== current.assignedUserId) {
-      await this.notifySafely({ userId: dto.assignedUserId, type: 'LEAD_ASSIGNED', title: 'Te asignaron un Lead', message: `${lead.name} requiere tu atención.`, href: `/leads/${lead.id}`, dedupeKey: `LEAD_ASSIGNED:${lead.id}:${dto.assignedUserId}` });
+      await this.notifySafely({ userId: dto.assignedUserId, type: 'LEAD_ASSIGNED', title: 'Te asignaron un prospecto', message: `${lead.name} requiere tu atención.`, href: `/leads/${lead.id}`, dedupeKey: `LEAD_ASSIGNED:${lead.id}:${dto.assignedUserId}` });
     }
     if (nextStatus === LeadStatus.WON && current.status !== LeadStatus.WON && lead.assignedUserId) {
-      await this.notifySafely({ userId: lead.assignedUserId, type: 'LEAD_WON', title: 'Lead ganado', message: `${lead.name} pasó a estado Ganado.`, href: `/leads/${lead.id}`, dedupeKey: `LEAD_WON:${lead.id}` });
+      await this.notifySafely({ userId: lead.assignedUserId, type: 'LEAD_WON', title: 'Prospecto ganado', message: `${lead.name} pasó a estado Ganado.`, href: `/leads/${lead.id}`, dedupeKey: `LEAD_WON:${lead.id}` });
     }
     return this.serializeLead(lead);
   }
@@ -193,7 +193,7 @@ export class LeadsService {
       await this.prisma.lead.delete({ where: { id } });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-        throw new ConflictException('No se puede eliminar un lead relacionado con otra entidad.');
+        throw new ConflictException('No se puede eliminar un prospecto relacionado con otra entidad.');
       }
       throw error;
     }
@@ -207,7 +207,7 @@ export class LeadsService {
 
   private async requireLead(id: string) {
     const lead = await this.prisma.lead.findUnique({ where: { id }, select: { id: true } });
-    if (!lead) throw new NotFoundException('Lead no encontrado.');
+    if (!lead) throw new NotFoundException('Prospecto no encontrado.');
   }
 
   private statusLabel(status: LeadStatus) {

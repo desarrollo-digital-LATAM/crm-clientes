@@ -51,6 +51,6 @@ export class RemindersService {
   private async ensureLead(leadId?: string | null) {
     if (!leadId) return;
     const lead = await this.prisma.lead.findUnique({ where: { id: leadId }, select: { id: true } });
-    if (!lead) throw new NotFoundException('Lead no encontrado.');
+    if (!lead) throw new NotFoundException('Prospecto no encontrado.');
   }
 }

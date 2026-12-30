@@ -91,7 +91,7 @@ export default function ClientDetailPage() {
             <Info label="Nombre" value={client.name} />
             <Info label="Empresa" value={client.company} />
             <Info
-              label="Email"
+              label="Correo electrónico"
               value={client.email}
               link={client.email ? `mailto:${client.email}` : undefined}
             />
@@ -117,7 +117,7 @@ export default function ClientDetailPage() {
             className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
           >
             <ExternalLink size={16} />
-            Ver lead de origen
+            Ver prospecto de origen
           </Link>
         </section>
       </div>

@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { ACTIVITY_TYPES, type ActivityType } from '../../types/leads';
 
-const labels: Record<typeof ACTIVITY_TYPES[number], string> = { NOTE: 'Nota', CALL: 'Llamada', WHATSAPP: 'WhatsApp', EMAIL: 'Email', MEETING: 'Reunion', FOLLOW_UP: 'Seguimiento' };
+const labels: Record<typeof ACTIVITY_TYPES[number], string> = { NOTE: 'Nota', CALL: 'Llamada', WHATSAPP: 'WhatsApp', EMAIL: 'Correo electrónico', MEETING: 'Reunión', FOLLOW_UP: 'Seguimiento' };
 
 export function ActivityForm({ loading, onClose, onSubmit }: { loading: boolean; onClose: () => void; onSubmit: (value: { type: ActivityType; description: string }) => void }) {
   const [type, setType] = useState<typeof ACTIVITY_TYPES[number]>('NOTE');

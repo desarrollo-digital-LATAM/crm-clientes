@@ -26,7 +26,7 @@ describe('ClientsService', () => {
     const result = await service.convertLead(lead.id, user);
     expect(result).toEqual(client);
     expect(prisma.client.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ name: lead.name, sourceLeadId: lead.id, notes: null }) }));
-    expect(prisma.leadActivity.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ description: 'Lead convertido en cliente.' }) }));
+    expect(prisma.leadActivity.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ description: 'Prospecto convertido en cliente.' }) }));
   });
 
   it('rejects missing, non-WON and already converted leads', async () => {

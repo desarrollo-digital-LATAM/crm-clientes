@@ -39,7 +39,7 @@ module.exports = function fixtures(adminHash, memberHash) {
   }));
   const leadActivity = lead.map((l,i)=>({
     id:id(4,i), leadId:l.id, userId:l.assignedUserId, type:'NOTE',
-    description:l.status==='WON'?'Lead convertido en cliente.':`Solicitud registrada: ${l.serviceInterest}.`,
+    description:l.status==='WON'?'Prospecto convertido en cliente.':`Solicitud registrada: ${l.serviceInterest}.`,
     createdAt:l.updatedAt
   }));
   const reminder = list(30,i=>{

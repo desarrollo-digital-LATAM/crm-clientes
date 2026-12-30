@@ -48,12 +48,12 @@ export class ClientsService {
       const client = await this.prisma.$transaction(async (tx) => {
         await lockLead(tx, leadId);
         const lead = await tx.lead.findUnique({ where: { id: leadId } });
-        if (!lead) throw new NotFoundException('Lead no encontrado.');
-        if (lead.status !== LeadStatus.WON) throw new ConflictException('El lead debe estar en estado Ganado antes de convertirse en cliente.');
+        if (!lead) throw new NotFoundException('Prospecto no encontrado.');
+        if (lead.status !== LeadStatus.WON) throw new ConflictException('El prospecto debe estar en estado Ganado antes de convertirse en cliente.');
         const existing = await tx.client.findUnique({ where: { sourceLeadId: leadId } });
-        if (existing) throw new ConflictException('Este lead ya fue convertido en cliente.');
+        if (existing) throw new ConflictException('Este prospecto ya fue convertido en cliente.');
         const client = await tx.client.create({ data: { name: lead.name, company: lead.company, email: lead.email, phone: lead.phone, notes: null, sourceLeadId: lead.id }, include: clientInclude });
-        await tx.leadActivity.create({ data: { leadId, userId: currentUser.id, type: ActivityType.NOTE, description: 'Lead convertido en cliente.' } });
+        await tx.leadActivity.create({ data: { leadId, userId: currentUser.id, type: ActivityType.NOTE, description: 'Prospecto convertido en cliente.' } });
         return client;
       });
       try {
@@ -62,7 +62,7 @@ export class ClientsService {
       return client;
     } catch (error) {
       if (error instanceof ConflictException) throw error;
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Este lead ya fue convertido en cliente.');
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Este prospecto ya fue convertido en cliente.');
       throw error;
     }
   }

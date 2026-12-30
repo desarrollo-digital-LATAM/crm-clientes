@@ -26,7 +26,7 @@ function isValidPhone(value: string) {
 const fields = z.object({
   name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(LEAD_LIMITS.name, `El nombre no puede superar ${LEAD_LIMITS.name} caracteres.`),
   company: z.string().trim().max(LEAD_LIMITS.company, `La empresa no puede superar ${LEAD_LIMITS.company} caracteres.`),
-  email: z.string().trim().max(LEAD_LIMITS.email, `El email no puede superar ${LEAD_LIMITS.email} caracteres.`).refine((value) => !value || z.email().safeParse(value).success, 'Ingresa un email válido.'),
+  email: z.string().trim().max(LEAD_LIMITS.email, `El correo electrónico no puede superar ${LEAD_LIMITS.email} caracteres.`).refine((value) => !value || z.email().safeParse(value).success, 'Ingresa un correo electrónico válido.'),
   phone: z.string().trim().refine(isValidPhone, 'Ingresa un número de teléfono válido.'),
   serviceInterest: z.string().trim().max(LEAD_LIMITS.serviceInterest, `El servicio no puede superar ${LEAD_LIMITS.serviceInterest} caracteres.`),
   source: z.string().trim().max(LEAD_LIMITS.source, `El origen no puede superar ${LEAD_LIMITS.source} caracteres.`),

@@ -1,5 +1,6 @@
 'use client';
 
+import { sourceLabel } from '../../lib/sources';
 import { followUpState } from '../../lib/commercial-time';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
@@ -32,18 +33,12 @@ function formatDate(value: string | null) {
   return dateFormatter.format(new Date(value));
 }
 
-function formatSource(value: string) {
-  if (value === 'WEBSITE') return 'Sitio web';
-  if (value === 'MANUAL') return 'Manual';
-  return value;
-}
-
 export function LeadTable({ leads, page, totalPages, total, onPage, onEdit, onStatus, onDelete }: { leads: Lead[]; page: number; totalPages: number; total: number; onPage: (page: number) => void; onEdit: (lead: Lead) => void; onStatus: (lead: Lead, status: Lead['status']) => void; onDelete: (lead: Lead) => void }) {
   const columns: ColumnDef<Lead>[] = [
     {
       accessorKey: 'name',
-      header: 'Lead',
-      cell: ({ row }) => <div className="min-w-0"><Link href={`/leads/${row.original.id}`} className="block truncate font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)] hover:underline" title={row.original.name}>{row.original.name}</Link><p className="mt-0.5 truncate text-[13px] text-[var(--muted-foreground)]" title={row.original.email || undefined}>{row.original.email || 'Sin email'}</p></div>,
+      header: 'Prospecto',
+      cell: ({ row }) => <div className="min-w-0"><Link href={`/leads/${row.original.id}`} className="block truncate font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)] hover:underline" title={row.original.name}>{row.original.name}</Link><p className="mt-0.5 truncate text-[13px] text-[var(--muted-foreground)]" title={row.original.email || undefined}>{row.original.email || 'Sin correo electrónico'}</p></div>,
     },
     {
       accessorKey: 'company',
@@ -63,7 +58,7 @@ export function LeadTable({ leads, page, totalPages, total, onPage, onEdit, onSt
     {
       accessorKey: 'source',
       header: 'Origen',
-      cell: ({ getValue }) => <TruncatedText value={formatSource(getValue<string>())} muted />,
+      cell: ({ getValue }) => <TruncatedText value={sourceLabel(getValue<string>())} muted />,
     },
     {
       accessorKey: 'status',
@@ -112,7 +107,7 @@ export function LeadTable({ leads, page, totalPages, total, onPage, onEdit, onSt
         </table>
       </div>
       <div className="flex flex-col gap-3 border-t border-[var(--border)] px-4 py-3 text-sm text-[var(--muted-foreground)] sm:flex-row sm:items-center sm:justify-between">
-        <span>{total} {total === 1 ? 'lead' : 'leads'}</span>
+        <span>{total} {total === 1 ? 'prospecto' : 'prospectos'}</span>
         <div className="flex items-center gap-3">
           <span>Página {page} de {Math.max(totalPages, 1)}</span>
           <div className="flex items-center gap-1.5">
@@ -142,7 +137,7 @@ function RowActions({ lead, onEdit, onDelete }: { lead: Lead; onEdit: (lead: Lea
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] data-[state=open]:bg-[var(--muted)] data-[state=open]:text-[var(--foreground)]" aria-label="Acciones del lead"><MoreHorizontal size={18} /></button>
+        <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] data-[state=open]:bg-[var(--muted)] data-[state=open]:text-[var(--foreground)]" aria-label="Acciones del prospecto"><MoreHorizontal size={18} /></button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content side="bottom" align="end" sideOffset={6} collisionPadding={8} className="z-50 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--foreground)] shadow-md">

@@ -1,5 +1,6 @@
 "use client";
 
+import { sourceLabel } from '../../../../lib/sources';
 import { followUpState, toInstant } from '../../../../lib/commercial-time';
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -64,8 +65,8 @@ const typeMeta: Record<
   NOTE: { label: "Nota", Icon: StickyNote },
   CALL: { label: "Llamada", Icon: Phone },
   WHATSAPP: { label: "WhatsApp", Icon: MessageCircle },
-  EMAIL: { label: "Email", Icon: Mail },
-  MEETING: { label: "Reunion", Icon: Calendar },
+  EMAIL: { label: "Correo electrónico", Icon: Mail },
+  MEETING: { label: "Reunión", Icon: Calendar },
   FOLLOW_UP: { label: "Seguimiento", Icon: Clock },
   STATUS_CHANGE: { label: "Cambio de estado", Icon: ArrowRightLeft },
 };
@@ -95,7 +96,7 @@ export default function LeadDetailPage() {
     queryFn: () =>
       leadId
         ? fetchLead(leadId)
-        : Promise.reject(new ApiError("Identificador de lead inválido.", 404)),
+        : Promise.reject(new ApiError("Identificador de prospecto inválido.", 404)),
     enabled: Boolean(leadId),
     staleTime: 30000,
     retry: retryQuery,
@@ -105,7 +106,7 @@ export default function LeadDetailPage() {
     queryFn: () =>
       leadId
         ? fetchLeadActivities(leadId)
-        : Promise.reject(new ApiError("Identificador de lead inválido.", 404)),
+        : Promise.reject(new ApiError("Identificador de prospecto inválido.", 404)),
     enabled: Boolean(leadId) && leadQuery.isSuccess,
     staleTime: 30000,
     retry: retryQuery,
@@ -208,12 +209,12 @@ export default function LeadDetailPage() {
   )
     return (
       <div className="mx-auto max-w-5xl border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
-        <p className="font-medium">Lead no encontrado.</p>
+        <p className="font-medium">Prospecto no encontrado.</p>
         <Link
           href="/leads"
           className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-4 text-sm font-medium"
         >
-          Volver a Leads
+          Volver a Prospectos
         </Link>
       </div>
     );
@@ -222,7 +223,7 @@ export default function LeadDetailPage() {
   if (leadQuery.isError || !leadQuery.data)
     return (
       <div className="mx-auto max-w-5xl border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
-        <p className="font-medium">No pudimos cargar este lead.</p>
+        <p className="font-medium">No pudimos cargar este prospecto.</p>
         <p className="mt-2 text-sm text-[var(--muted-foreground)]">
           El servidor no está disponible o la solicitud tardó demasiado.
         </p>
@@ -249,11 +250,11 @@ export default function LeadDetailPage() {
         className="inline-flex items-center gap-2 text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
       >
         <ArrowLeft size={16} />
-        Volver a Leads
+        Volver a Prospectos
       </Link>
       <div className="mt-6 flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-6 sm:flex-row sm:items-start">
         <div>
-          <p className="text-sm text-[var(--primary)]">Detalle del lead</p>
+          <p className="text-sm text-[var(--primary)]">Detalle del prospecto</p>
           <h1 className="mt-1 text-2xl font-semibold">{lead.name}</h1>
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">
             {lead.company || "-"} · {lead.serviceInterest || "-"}
@@ -294,7 +295,7 @@ export default function LeadDetailPage() {
             </button>
           ) : (
             <span className="text-xs text-[var(--muted-foreground)]">
-              Marca el lead como Ganado para convertirlo.
+              Marca el prospecto como Ganado para convertirlo.
             </span>
           )}
           <button
@@ -309,7 +310,7 @@ export default function LeadDetailPage() {
       </div>
       {updateMutation.isError && (
         <p className="mt-4 text-sm text-[var(--danger)]">
-          No pudimos actualizar el lead. Intenta nuevamente.
+          No pudimos actualizar el prospecto. Intenta nuevamente.
         </p>
       )}
       {recommendations.length > 0 && (
@@ -398,7 +399,7 @@ export default function LeadDetailPage() {
             <Info label="Nombre" value={lead.name} />
             <Info label="Empresa" value={lead.company} />
             <Info
-              label="Email"
+              label="Correo electrónico"
               value={lead.email}
               link={lead.email ? `mailto:${lead.email}` : undefined}
             />
@@ -408,7 +409,7 @@ export default function LeadDetailPage() {
               link={lead.phone ? `tel:${lead.phone}` : undefined}
             />
             <Info label="Servicio" value={lead.serviceInterest} />
-            <Info label="Origen" value={lead.source} />
+            <Info label="Origen" value={sourceLabel(lead.source)} />
             <Info label="Detalle del origen" value={lead.sourceDetail} />
             <Info
               label="Presupuesto"
@@ -447,7 +448,7 @@ export default function LeadDetailPage() {
             <div className="rounded-lg bg-[var(--muted)] px-3 py-3 text-sm">
               <p className="font-medium">Acciones pendientes</p>
               <p className="mt-1 text-[var(--muted-foreground)]">
-                {lead.nextFollowUpAt
+                {lead.nextFollowUpAt || lead.status === "WON" || lead.status === "LOST"
                   ? followUpState(lead.nextFollowUpAt, lead.status)
                   : "Programa un seguimiento para no perder el contacto."}
               </p>
@@ -540,15 +541,15 @@ export default function LeadDetailPage() {
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="convert-title" className="text-lg font-semibold">
-              ¿Convertir este lead en cliente?
+              ¿Convertir este prospecto en cliente?
             </h2>
             <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-              Se creará un cliente conservando el lead y todo su historial
+              Se creará un cliente conservando el prospecto y todo su historial
               comercial.
             </p>
             {convertMutation.isError && (
               <p className="mt-4 text-sm text-[var(--danger)]">
-                No pudimos convertir este lead. Verifica que esté Ganado y que
+                No pudimos convertir este prospecto. Verifica que esté Ganado y que
                 no haya sido convertido antes.
               </p>
             )}

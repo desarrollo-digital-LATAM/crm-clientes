@@ -70,6 +70,6 @@ export class UsersService {
   }
 
   private throwIfDuplicateEmail(error: unknown): void {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Ya existe un usuario con ese email.');
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Ya existe un usuario con ese correo electrónico.');
   }
 }

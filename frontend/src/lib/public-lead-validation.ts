@@ -24,7 +24,7 @@ function isValidPublicPhone(value: string) {
 const fields = z.object({
   name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(PUBLIC_LEAD_LIMITS.name, `El nombre no puede superar ${PUBLIC_LEAD_LIMITS.name} caracteres.`),
   company: z.string().trim().max(PUBLIC_LEAD_LIMITS.company, `La empresa no puede superar ${PUBLIC_LEAD_LIMITS.company} caracteres.`),
-  email: z.string().trim().max(PUBLIC_LEAD_LIMITS.email, `El email no puede superar ${PUBLIC_LEAD_LIMITS.email} caracteres.`).refine((value) => !value || z.email().safeParse(value).success, 'Ingresa un email válido.'),
+  email: z.string().trim().max(PUBLIC_LEAD_LIMITS.email, `El correo electrónico no puede superar ${PUBLIC_LEAD_LIMITS.email} caracteres.`).refine((value) => !value || z.email().safeParse(value).success, 'Ingresa un correo electrónico válido.'),
   phone: z.string().trim().refine(isValidPublicPhone, 'Ingresa un número de teléfono válido.'),
   serviceInterest: z.string().trim().max(PUBLIC_LEAD_LIMITS.serviceInterest, `El servicio no puede superar ${PUBLIC_LEAD_LIMITS.serviceInterest} caracteres.`),
   sourceDetail: z.string().trim().max(PUBLIC_LEAD_LIMITS.sourceDetail, `El origen no puede superar ${PUBLIC_LEAD_LIMITS.sourceDetail} caracteres.`),

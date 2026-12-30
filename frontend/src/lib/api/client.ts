@@ -33,9 +33,13 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { message?: string | string[] } | null;
-    const apiMessage = Array.isArray(body?.message) ? body.message.join(' ') : body?.message;
+    const apiMessage = Array.isArray(body?.message)
+      ? 'Revisa los campos obligatorios, el formato y la longitud de los datos.'
+      : body?.message;
     if (response.status === 401) throw new ApiError(apiMessage ?? 'Tu sesión expiró.', 401);
-    if (response.status === 404) throw new ApiError(apiMessage ?? 'Lead no encontrado.', 404);
+    if (response.status === 404) throw new ApiError(apiMessage && !apiMessage.startsWith('Cannot ') ? apiMessage : 'No se encontró el recurso solicitado.', 404);
+    if (response.status === 429) throw new ApiError('Demasiados intentos. Espera unos minutos y vuelve a intentarlo.', 429);
+    if (response.status >= 500) throw new ApiError('El servidor no pudo completar la solicitud. Intenta nuevamente.', response.status);
     throw new ApiError(apiMessage ?? 'No pudimos completar la operación.', response.status);
   }
   return response.json() as Promise<T>;

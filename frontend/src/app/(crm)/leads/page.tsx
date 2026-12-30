@@ -65,7 +65,7 @@ export default function LeadsPage() {
     onSuccess: async (_, variables) => {
       setFormOpen(false);
       setEditing(undefined);
-      setNotice(variables.id ? "Lead actualizado." : "Lead creado.");
+      setNotice(variables.id ? "Prospecto actualizado." : "Prospecto creado.");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["leads"] }),
         queryClient.invalidateQueries({
@@ -96,7 +96,7 @@ export default function LeadsPage() {
   const removeMutation = useMutation({
     mutationFn: deleteLead,
     onSuccess: async () => {
-      setNotice("Lead eliminado.");
+      setNotice("Prospecto eliminado.");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["leads"] }),
         queryClient.invalidateQueries({
@@ -106,7 +106,7 @@ export default function LeadsPage() {
       ]);
     },
     onError: () =>
-      setNotice("No pudimos eliminar el lead. Intenta nuevamente."),
+      setNotice("No pudimos eliminar el prospecto. Intenta nuevamente."),
   });
   useEffect(() => {
     if (!notice) return;
@@ -121,7 +121,7 @@ export default function LeadsPage() {
   }
   function remove(lead: Lead) {
     if (
-      window.confirm("¿Eliminar este lead? Esta acción no se puede deshacer.")
+      window.confirm("¿Eliminar este prospecto? Esta acción no se puede deshacer.")
     )
       removeMutation.mutate(lead.id);
   }
@@ -176,10 +176,10 @@ export default function LeadsPage() {
       <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
-            Pipeline comercial
+            Proceso comercial
           </p>
           <h1 className="mt-2 text-[26px] font-semibold tracking-tight">
-            Leads
+            Prospectos
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
             Gestiona tus oportunidades comerciales y próximos contactos.
@@ -191,7 +191,7 @@ export default function LeadsPage() {
           className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--primary-hover)]"
         >
           <Plus size={17} />
-          Nuevo lead
+          Nuevo prospecto
         </button>
       </div>
       <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -203,7 +203,7 @@ export default function LeadsPage() {
         <div
           className="flex w-fit shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1"
           role="group"
-          aria-label="Vista de leads"
+          aria-label="Vista de prospectos"
         >
           <button
             type="button"
@@ -221,7 +221,7 @@ export default function LeadsPage() {
             className={`inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors ${view === "pipeline" ? "bg-[var(--muted)] text-[var(--foreground)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"}`}
           >
             <Columns3 size={15} />
-            Pipeline
+            Tablero
           </button>
         </div>
       </div>
@@ -239,7 +239,7 @@ export default function LeadsPage() {
         ) : pipeline.isError ? (
           <div className="mt-7 border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
             <p className="text-[15px] font-medium">
-              No pudimos cargar el pipeline.
+              No pudimos cargar el tablero.
             </p>
             <button
               type="button"
@@ -260,7 +260,7 @@ export default function LeadsPage() {
       ) : leads.isError ? (
         <div className="mt-7 border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
           <p className="text-[15px] font-medium">
-            No pudimos cargar los leads.
+            No pudimos cargar los prospectos.
           </p>
           <button
             type="button"
@@ -291,13 +291,13 @@ export default function LeadsPage() {
         <div className="mt-7 border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-16 text-center">
           <p className="text-[15px] font-medium">
             {leads.data?.pagination.total
-              ? "No encontramos leads con estos filtros."
-              : "No hay leads todavía"}
+              ? "No encontramos prospectos con estos filtros."
+              : "No hay prospectos todavía"}
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted-foreground)]">
             {leads.data?.pagination.total
               ? "Prueba con otros criterios de búsqueda."
-              : "Crea tu primer lead para comenzar a gestionar el pipeline."}
+              : "Crea tu primer prospecto para comenzar a gestionar el tablero."}
           </p>
           {!leads.data?.pagination.total && (
             <button
@@ -306,7 +306,7 @@ export default function LeadsPage() {
               className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white"
             >
               <Plus size={16} />
-              Crear lead
+              Crear prospecto
             </button>
           )}
         </div>

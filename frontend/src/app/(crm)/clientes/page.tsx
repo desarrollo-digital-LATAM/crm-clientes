@@ -104,7 +104,7 @@ export default function ClientesPage() {
         <div className="mt-7 border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-16 text-center">
           <p className="font-medium">No hay clientes todavía</p>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            Los clientes aparecerán al convertir un lead ganado.
+            Los clientes aparecerán al convertir un prospecto ganado.
           </p>
         </div>
       )}

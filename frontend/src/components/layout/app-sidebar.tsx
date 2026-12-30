@@ -6,8 +6,8 @@ import { usePathname } from 'next/navigation';
 import { Brand } from '../brand';
 
 const links = [
-  { href: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-  { href: '/leads', label: 'Leads', Icon: Users },
+  { href: '/dashboard', label: 'Inicio', Icon: LayoutDashboard },
+  { href: '/leads', label: 'Prospectos', Icon: Users },
   { href: '/clientes', label: 'Clientes', Icon: Building2 },
   { href: '/recordatorios', label: 'Recordatorios', Icon: Bell },
 ];

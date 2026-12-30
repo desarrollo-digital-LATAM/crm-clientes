@@ -1,5 +1,6 @@
 "use client";
 
+import { sourceLabel } from '../../../lib/sources';
 import { toInstant } from '../../../lib/commercial-time';
 import Link from "next/link";
 import {
@@ -47,23 +48,11 @@ const activityLabels: Record<string, string> = {
   NOTE: "Nota",
   CALL: "Llamada",
   WHATSAPP: "WhatsApp",
-  EMAIL: "Email",
+  EMAIL: "Correo electrónico",
   MEETING: "Reunión",
   STATUS_CHANGE: "Estado",
   FOLLOW_UP: "Seguimiento",
 };
-const sourceLabels: Record<string, string> = {
-  MANUAL: "Manual",
-  WEBSITE: "Sitio web",
-  WHATSAPP: "WhatsApp",
-  INSTAGRAM: "Instagram",
-  FACEBOOK: "Facebook",
-  LINKEDIN: "LinkedIn",
-  REFERRAL: "Referido",
-  PHONE: "Teléfono",
-  OTHER: "Otro",
-};
-
 export default function DashboardPage() {
   const queryClient = useQueryClient();
   const [selectedRecommendation, setSelectedRecommendation] =
@@ -165,7 +154,7 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Metric
           icon={Users}
-          label="Leads"
+          label="Prospectos"
           value={data.leads.total}
           href="/leads"
         />
@@ -185,7 +174,7 @@ export default function DashboardPage() {
           icon={TrendingUp}
           label="Conversión"
           value={`${data.conversion.rate}%`}
-          context="Clientes / leads"
+          context="Clientes / prospectos"
         />
         <Metric
           icon={CalendarClock}
@@ -197,7 +186,7 @@ export default function DashboardPage() {
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Panel>
-          <SectionTitle title="Pipeline comercial" />
+          <SectionTitle title="Proceso comercial" />
           <div className="mt-5 space-y-4">
             {statuses.map((status) => (
               <div key={status}>
@@ -241,7 +230,7 @@ export default function DashboardPage() {
             href="/leads"
             className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--primary)] hover:underline"
           >
-            Revisar leads <ArrowRight size={15} />
+            Revisar prospectos <ArrowRight size={15} />
           </Link>
         </Panel>
       </div>
@@ -273,10 +262,10 @@ export default function DashboardPage() {
           </div>
         </Panel>
         <Panel>
-          <SectionTitle title="Leads por origen" />
+          <SectionTitle title="Prospectos por origen" />
           <Bars
             items={data.bySource.map((item) => ({
-              label: sourceLabels[item.source] || item.source,
+              label: sourceLabel(item.source),
               count: item.count,
             }))}
             max={maxSource}
@@ -352,7 +341,7 @@ export default function DashboardPage() {
               </p>
               {convertMutation.isError && (
                 <p className="mt-3 text-sm text-[var(--danger)]">
-                  No pudimos convertir este lead en cliente.
+                  No pudimos convertir este prospecto en cliente.
                 </p>
               )}
               <div className="mt-6 flex justify-end gap-3">
@@ -402,7 +391,7 @@ function Header() {
         Resumen comercial
       </p>
       <h1 className="mt-2 text-[26px] font-semibold tracking-tight">
-        Dashboard
+        Inicio
       </h1>
       <p className="mt-2 text-sm text-[var(--muted-foreground)]">
         Resumen de tu actividad comercial.
