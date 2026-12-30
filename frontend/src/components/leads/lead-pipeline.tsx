@@ -28,7 +28,7 @@ export function LeadPipeline({ data, onMove }: { data: PipelineResponse; onMove:
 function PipelineColumn({ status, leads }: { status: LeadStatus; leads: PipelineLead[] }) {
   const { isOver, setNodeRef } = useDroppable({ id: status });
   const meta = STATUS_META[status];
-  return <section ref={setNodeRef} className={`w-[312px] shrink-0 rounded-xl border bg-[var(--surface-secondary)] p-3 transition-colors ${isOver ? 'border-[var(--primary)] ring-1 ring-[var(--primary)]/20' : 'border-[var(--border-subtle)]'}`} aria-label={`${meta.label}, ${leads.length} leads`}>
+  return <section ref={setNodeRef} className={`w-[312px] shrink-0 rounded-xl border bg-[var(--surface-secondary)] p-3 transition-colors ${isOver ? 'border-[var(--primary)] ring-1 ring-[var(--primary)]/20' : 'border-[var(--border-subtle)]'}`} aria-label={`${meta.label}, ${leads.length} prospectos`}>
     <header className="mb-3 flex items-center justify-between px-1"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${meta.className.split(' ')[0]}`} /><h2 className="text-sm font-semibold">{meta.label}</h2></div><span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-xs font-semibold text-[var(--muted-foreground)]">{leads.length}</span></header>
     <div className="min-h-24 space-y-2">{leads.length ? leads.map((lead) => <LeadCard key={lead.id} lead={lead} />) : <p className="flex min-h-20 items-center justify-center rounded-lg border border-dashed border-[var(--border)] px-3 py-5 text-center text-xs text-[var(--muted-foreground)]">Sin prospectos</p>}</div>
   </section>;

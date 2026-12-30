@@ -3,7 +3,6 @@ import "./globals.css";
 import { Providers } from "../components/providers";
 
 export const metadata: Metadata = {
-  title: "CRM Clientes | Desarrollo Digital Latam",
   description: "Gestión interna de prospectos y clientes",
 };
 

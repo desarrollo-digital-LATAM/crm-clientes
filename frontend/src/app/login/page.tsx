@@ -36,6 +36,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-slate-900">
+      <title>Iniciar sesión | CRM Clientes</title>
       <section className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
         <Brand />
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Iniciar sesión</h1>
