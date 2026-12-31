@@ -15,6 +15,8 @@ const db = qa ? `crm_qa_${randomBytes(8).toString('hex')}` : 'crm_synthetic';
 let created = false;
 const pgPort = 45432;
 const apps = ['backend', 'frontend'];
+// These child processes use a filtered environment, separate from the npm launcher.
+const ownerArgs = ['-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-File',path.join(__dirname,'owner.ps1')];
 const ports = { backend: 45431, frontend: 45430, radar: 45438 };
 const url = name => `http://${host}:${ports[name]}`;
 const action = process.argv[2];
@@ -59,7 +61,7 @@ function identity(database = db) {
   check(/^\d+$/.test(pid) && path.resolve(dir) === data && port === String(pgPort) && address === host,
     'No se reconoce el proceso de PostgreSQL.');
   if (verifiedPid !== pid) {
-    run('powershell.exe', ['-NoProfile','-NonInteractive','-File',path.join(__dirname,'owner.ps1'),
+    run('powershell.exe', [...ownerArgs,
       '-ProcessId',pid,'-Entry',bin('postgres'),'-Port',port], { quiet:true });
     verifiedPid = pid;
   }
@@ -212,7 +214,7 @@ function owner(name, mode) {
   return Boolean(alive);
 }
 function inspect(name, pid, stamp, mode) {
-  const args = ['-NoProfile','-NonInteractive','-File',path.join(__dirname,'owner.ps1'),
+  const args = [...ownerArgs,
     '-ProcessId',String(pid),'-Entry',entry(name)];
   if (stamp) args.push('-ExpectedStart',stamp);
   if (mode === 'stop') args.push('-Stop');

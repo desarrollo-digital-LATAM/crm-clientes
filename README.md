@@ -15,7 +15,7 @@ Para usar la terminal, desde esta carpeta ejecuta `npm run dev` y abre el enlace
 ## Si algo falla
 
 - **Falta un requisito:** comprueba `node -v`, `npm.cmd -v` y `python.exe --version` en una consola nueva. Si Python abre la tienda, revisa la instalación y el orden de PATH.
-- **Windows bloquea los scripts:** verifica primero la procedencia del archivo. Si confías en el remitente y la política de tu equipo lo permite, revisa Propiedades del ZIP → Desbloquear antes de extraerlo de nuevo. En un equipo administrado, consulta con soporte. No hace falta desactivar la seguridad del sistema.
+- **Windows bloquea los scripts:** los comandos de inicio, estado y cierre usan `RemoteSigned` solo en sus procesos de PowerShell. Los scripts sin firma marcados como descargados de Internet pueden seguir bloqueados. Comprueba el origen del código y usa un clon de confianza para desarrollo. Si el aviso persiste, ejecuta `powershell.exe -NoProfile -Command "Get-ExecutionPolicy -List"` y consulta con soporte si hay directivas de la organización. Mantén activas las protecciones de Windows.
 - **Falla la descarga o preparación:** verifica Internet, espacio libre y permisos en la carpeta. Si falta una DLL de Windows, comprueba el [runtime de Visual C++ x64 de Microsoft](https://learn.microsoft.com/es-es/cpp/windows/latest-supported-vc-redist). Si hubo una interrupción, usa **Detener CRM.bat** y vuelve a iniciar. Los diagnósticos privados están en `.crm-local`. No compartas su contenido.
 - **Puerto ocupado:** una sola copia activa por PC. Detén la anterior desde su carpeta. Se usan `127.0.0.1` y los puertos 45430, 45431, 45432 y 45438.
 
