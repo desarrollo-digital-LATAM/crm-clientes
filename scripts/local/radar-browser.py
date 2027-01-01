@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 
 base = "http://127.0.0.1:45430"
-shots = Path("docs/radar/capturas-1c21/solicitudes")
+shots = Path("docs/radar/capturas-1c22/solicitudes")
 shots.mkdir(exist_ok=True, parents=True)
 if not __debug__ or sys.argv[1:] not in (["--live"], ["--offline"]):
     raise SystemExit("Indica --live para consultar los canales o --offline para probar sin motor.")

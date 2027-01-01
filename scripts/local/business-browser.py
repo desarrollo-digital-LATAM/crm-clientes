@@ -12,7 +12,7 @@ import businesses
 from test_businesses import SOURCE
 
 base = "http://127.0.0.1:45430"
-shots = Path("docs/radar/capturas-1c21")
+shots = Path("docs/radar/capturas-1c22")
 shots.mkdir(exist_ok=True, parents=True)
 if not __debug__ or sys.argv[1:] not in (["--test"], ["--check"]):
     raise SystemExit("Indica --test o --check.")
@@ -21,6 +21,12 @@ mode = sys.argv[1]
 
 def button(name):
     return page.get_by_role("button", name=name, exact=True)
+
+
+def paste(value):
+    page.evaluate("v=>navigator.clipboard.writeText(v)",value)
+    dialog.get_by_placeholder("Pega una web",exact=False).click()
+    page.keyboard.press("Control+v")
 
 
 def intercept(route):
@@ -86,6 +92,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         businesses._registry = SOURCE
     browser = p.chromium.launch()
     context = browser.new_context(locale="es-PE", timezone_id="America/Lima", viewport={"width":1366,"height":768})
+    context.grant_permissions(["clipboard-write"], origin=base)
     context.route("**/*", intercept)
     page = context.new_page()
     page.set_default_timeout(7000)
@@ -150,13 +157,12 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         first.locator("td button").first.click()
         dialog = page.get_by_role("dialog")
         dialog.locator("[name=notes]").fill("Revisión sintética")
-        dialog.get_by_text("Verificación y canales comerciales").click()
         dialog.locator("[name=evidence]").fill("Prueba local")
         dialog.get_by_text("Contrastar identidad").click()
         dialog.locator("[name=identityConfirmed]").check()
         dialog.locator("[name=state]").select_option("WEBSITE_NOT_FOUND")
-        dialog.get_by_placeholder("Pega una web",exact=False).fill("instagram.com/prueba")
-        dialog.get_by_text("Se guardará en Instagram",exact=False).wait_for()
+        paste("instagram.com/prueba")
+        expect(dialog.get_by_label("Tipo 1")).to_have_value("INSTAGRAM")
         button("Guardar cambios").click()
         expect(dialog).to_have_count(0)
         button("Recomendados").click()
@@ -180,8 +186,8 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         button("Guardar negocio").click()
         expect(dialog.get_by_role("alert")).to_contain_text("duplicado")
         dialog.locator("[name=name]").fill("Prueba independiente")
-        dialog.get_by_placeholder("Pega una web",exact=False).fill("https://maps.app.goo.gl/example")
-        dialog.get_by_text("Se guardará en Mapa",exact=False).wait_for()
+        paste("https://maps.app.goo.gl/example")
+        expect(dialog.get_by_label("Tipo 1")).to_have_value("MAPS")
         button("Guardar negocio").click()
         expect(rows).to_have_count(3)
         assert context.request.post(base+"/api/auth/logout").ok
@@ -199,6 +205,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.once("dialog", lambda d: d.dismiss())
         button("Guardar cambios").click()
         expect(dialog).to_be_visible()
+        page.once("dialog", lambda d: d.accept())
         page.keyboard.press("Escape")
         expect(link).to_have_count(1)
         button("Opciones").click()
