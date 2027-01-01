@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-export function FormDialog({ labelledBy, className, onClose, children }: {
+export function FormDialog({ labelledBy, className, onClose, children, dirty=false }: {
   labelledBy: string; className: string; onClose: () => void; children: ReactNode;
+  dirty?:boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const changed = useRef(false);
@@ -16,7 +17,7 @@ export function FormDialog({ labelledBy, className, onClose, children }: {
   }, []);
 
   function dismiss() {
-    if (changed.current && !window.confirm('Hay cambios sin guardar. ¿Descartarlos y cerrar?')) return;
+    if ((changed.current || dirty) && !window.confirm('Hay cambios sin guardar. ¿Descartarlos y cerrar?')) return;
     onClose();
   }
 

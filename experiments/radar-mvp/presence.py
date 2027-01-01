@@ -1,7 +1,7 @@
 """Reglas de sede y prioridad. No consultan redes ni modifican el dictamen del propietario."""
 import re
 import unicodedata
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from webcheck import SITES, classify, parse
 
@@ -98,6 +98,10 @@ def channel_key(entry):
     u = urlsplit(value)
     if u.hostname == "wa.me" and u.path.strip("/").isdigit():
         return channel_key(dict(kind="WHATSAPP", url=u.path.strip("/")))
+    if kind == "WHATSAPP":
+        number = parse_qs(u.query).get("phone", [""])[0]
+        if re.fullmatch(r"[\d+() .-]+", number):
+            return channel_key(dict(kind=kind, url=number))
     path = u.path.rstrip("/")
     if kind in SOCIAL:
         path = path.lower()

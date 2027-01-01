@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { Check, CircleHelp, Globe, MapPin, Plus, Search, MoreHorizontal, Link2, Instagram, Facebook,
+import { Check, CircleHelp, Globe, Plus, Search, MoreHorizontal,
   Square, Star, TriangleAlert, SearchX } from 'lucide-react';
-import { type Business, type Changes, categories, discover, filters, initial, main, normalize, priorities, request, searches, source, states } from './business';
+import { type Business, type Changes, type Domains, discover, filters, initial, main, normalize, priorities, request, source, states } from './business';
+import { Presence } from './presence';
 import { Research } from './research';
 import css from './business.module.css';
 
@@ -31,12 +32,23 @@ export function Businesses() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('Cargando');
   const [panel, setPanel] = useState<Business | 'new'>();
+  const [domains,setDomains]=useState<Domains>({});
+  const [queue,setQueue]=useState<string[]>([]);
+  const [history,setHistory]=useState<string[]>([]);
   const [undo, setUndo] = useState<{item: Business; changes: Changes}>();
   const active = useRef<AbortController | null>(null);
+  const root=useRef<HTMLElement>(null);
+  const scroll=useRef<number|undefined>(undefined);
+
+  useLayoutEffect(()=>{
+    const main=root.current?.closest('main');
+    if(main && scroll.current!==undefined) main.scrollTop=scroll.current;
+    if(!panel) scroll.current=undefined;
+  },[panel,busy]);
 
   useEffect(() => {
     const controller = new AbortController();
-    request({action:'list'}, controller.signal).then(result => setRows(result.rows))
+    request({action:'list'}, controller.signal).then(result => {setRows(result.rows);setDomains(result.domains);})
       .catch(e => { if (!controller.signal.aborted) setError(message(e)); })
       .finally(() => { if (!controller.signal.aborted) setBusy(''); });
     return () => { controller.abort(); active.current?.abort(); };
@@ -77,18 +89,23 @@ export function Businesses() {
     } finally { active.current = null; setBusy(''); }
   }
 
-  async function save(item: Business | undefined, changes: Changes, reverting = false, replaceConfirmed = false) {
+  async function save(item: Business | undefined, changes: Changes, reverting = false, replaceConfirmed = false, next=false) {
     if (busy) return;
     setError(''); setBusy('Guardando');
     try {
       const result = await request({action:item ? 'save' : 'add', id:item?.id, version:item?.version, changes,replaceConfirmed});
-      setRows(result.rows); setPanel(undefined);
+      setRows(result.rows);
+      const following=next && item ? queue.slice(queue.indexOf(item.id)+1)
+        .map(id=>result.rows.find(r=>r.id===id))
+        .find(b=>b && !b.reviewed && b.priority!=='Excluido' && matches(b)) : undefined;
+      if(following && item) setHistory([...history,item.id]);
+      setPanel(following);
       if (!item) resetFilters();
       const updated = item && result.rows.find(b => b.id === item.id);
       const keys = Object.keys(changes) as (keyof Changes)[];
       if (keys.includes('state') && !keys.includes('evidence')) keys.push('evidence');
       setUndo(item && updated && !reverting && !keys.includes('links') ? {item:updated, changes:Object.fromEntries(keys.map(k => [k,item[k]]))} : undefined);
-      setNotice(reverting ? 'Cambio deshecho' : 'Guardado');
+      setNotice(reverting ? 'Cambio deshecho' : next && !following ? 'Guardado. No hay más pendientes a continuación.' : 'Guardado');
     } catch (e) { setError(message(e)); }
     finally { setBusy(''); }
   }
@@ -100,16 +117,21 @@ export function Businesses() {
     } catch(e) { setError(message(e)); }
     finally { setBusy(''); }
   }
-  function open(item: Business | 'new') { setError(''); setPanel(item); }
+  function open(item: Business | 'new') {
+    if(busy) return;
+    scroll.current=root.current?.closest('main')?.scrollTop;
+    setQueue(visible.map(b=>b.id)); setHistory([]); setError(''); setPanel(item);
+  }
   const group = batch ? batch.map(id => rows.find(r => r.id === id)!).filter(Boolean) : rows;
-  const visible = group.filter(b => filters[filter](b)
-    && normalize(`${b.name} ${b.brand} ${b.address} ${b.district} ${b.category}`).includes(normalize(text)))
+  const matches = (b:Business) => filters[filter](b)
+    && normalize(`${b.name} ${b.brand} ${b.address} ${b.district} ${b.category}`).includes(normalize(text));
+  const visible = group.filter(matches)
     .sort((a,b)=> priorities.indexOf(a.priority)-priorities.indexOf(b.priority));
   const local = query.source === 'Guardados';
   function input(key: keyof typeof initial) {
     return {value: query[key], onChange: (e: {target: {value:string}}) => setQuery({...query, [key]:e.target.value})};
   }
-  return <section className={css.root}>
+  return <section ref={root} className={css.root}>
     <form className={`${css.search} ${css.fields}`} onSubmit={e => {e.preventDefault(); void search();}}>
       <fieldset disabled={!!busy}>
         <label>Rubro<select {...input('category')}>{(local ? ['Todos', ...choices] : choices).map(c => <option key={c}>{c}</option>)}</select></label>
@@ -154,8 +176,6 @@ export function Businesses() {
       <table><thead><tr>{['Negocio','Ubicación','Presencia digital','Situación web','Prioridad','Revisado','Favorito','Acciones'].map(h => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{visible.map(b => {
           const Icon = icons[b.state];
-          const tools = Object.entries(searches(b)).slice(0,2);
-          const links = [...b.links].sort((a,c)=>Number(c.confirmed)-Number(a.confirmed));
           const toggle = (key: 'reviewed'|'favorite'|'discarded'|'blocked', label: string, glyph: React.ReactNode) =>
             <button className={css.icon} disabled={!!busy} aria-pressed={b[key]} aria-label={label} title={label}
               onClick={() => save(b,{[key]: !b[key]})}>{glyph}</button>;
@@ -163,14 +183,7 @@ export function Businesses() {
             <td><button className={css.name} onClick={() => open(b)}>{b.name}</button>
               {b.priority==='Excluido' && <div className="text-xs text-[var(--warning)]">{[b.discarded && 'Descartado',b.blocked && 'No contactar',b.closed && 'Cerrado'].filter(Boolean).join(' · ')}</div>}</td>
             <Location item={b}/>
-            <td>{tools.map(([label,url],i) => <a key={label} className={css.icon} aria-label={label} title={label} href={url} target="_blank" rel="noreferrer">
-              {i === 0 ? <MapPin size={17}/> : <Search size={17}/>}</a>)}
-              {links.slice(0,2).map(l=>{
-                const label=`${categories[l.kind]} · ${l.confirmed?'Confirmado':'Pendiente de confirmar'}`;
-                const Logo=l.kind==='INSTAGRAM'?Instagram:l.kind==='FACEBOOK'?Facebook:l.kind.includes('WEBSITE')?Globe:Link2;
-                return <a key={l.url} className={css.icon} data-confirmed={l.confirmed} aria-label={label} title={label} href={l.url} target="_blank" rel="noreferrer"><Logo size={16}/></a>;
-              })}
-              {links.length>2 && <button className="text-xs underline" onClick={()=>open(b)}>+{links.length-2}</button>}</td>
+            <td><Presence item={b} open={()=>open(b)}/></td>
             <td><div className={css.state} data-state={b.state}>
               <Icon size={16}/><select title={states[b.state]} aria-label={`Situación web de ${b.name}`} value={b.state} disabled={!!busy}
                 onChange={e => save(b,{state:e.target.value as Business['state']})}>
@@ -189,9 +202,10 @@ export function Businesses() {
       {!visible.length && <p className="px-4 py-8 text-center">{busy || (rows.length || batch ? 'Sin coincidencias. Revisa los filtros o cambia de distrito.' : 'Busca negocios para iniciar tu investigación o añade uno manualmente.')}</p>}
     </div>
     <p className={`${css.muted} mt-3`}><a href={source} target="_blank" rel="noreferrer" className="underline">SUSALUD · RENIPRESS</a> · Privados activos al 30/11/2026 · <a className="underline" href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noreferrer">ODC-By</a>. La fuente no informa si tienen web. Los estados se verifican manualmente.</p>
-    {panel && <Research item={panel === 'new' ? undefined : panel} defaults={query} busy={!!busy} error={error}
+    {panel && <Research key={panel==='new'?'new':panel.id} domains={domains} item={panel === 'new' ? undefined : panel} defaults={query} busy={!!busy} error={error}
+      back={history.length ? ()=>{setError('');setPanel(rows.find(b=>b.id===history.at(-1)));setHistory(history.slice(0,-1));} : undefined}
       close={() => {if (!busy) { setPanel(undefined); setError(''); }}}
       check={url=>{if(panel!=='new') void check(panel,url);}}
-      save={(data,replace) => save(panel === 'new' ? undefined : panel,data,false,replace)}/>}
+      save={(data,replace,next) => save(panel === 'new' ? undefined : panel,data,false,replace,next)}/>}
   </section>;
 }

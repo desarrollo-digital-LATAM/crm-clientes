@@ -211,6 +211,10 @@ def update(db, item, body, creating=False):
             if previous is None or previous["confirmed"] != entry["confirmed"]:
                 source = "PEGADO" if entry.get("origin") == "PEGADO" else "MANUAL"
                 new = (previous or (new | {"origin": source})) | {"confirmed":entry["confirmed"], "at":now()}
+                if not previous and entry.get("source"):
+                    if not isinstance(entry["source"], str) or len(entry["source"]) > 160:
+                        raise Invalid("Revisa la procedencia del canal.")
+                    new["source"] = entry["source"].strip()
             else:
                 new = previous
             links[ident] = new

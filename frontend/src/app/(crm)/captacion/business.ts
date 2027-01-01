@@ -11,24 +11,32 @@ export const labels = {
   phone: 'Teléfono comercial', whatsapp: 'WhatsApp comercial', email: 'Correo comercial', notes: 'Observaciones',
   brand: 'Marca alternativa', matchName: 'Nombre encontrado', matchAddress: 'Dirección encontrada',
   matchDistrict: 'Distrito encontrado', matchDomain: 'Dominio encontrado', matchPhone: 'Teléfono encontrado',
+  need: 'Necesidad digital detectada', service: 'Servicio recomendado',
+};
+export const signals = {
+  activeProfiles:'Redes sociales activas', recentActivity:'Actividad comercial reciente',
+  visualIdentity:'Identidad visual identificada', purchaseIntent:'Intención de compra explícita',
+  permission:'Autorización comercial',
 };
 export const categories = {
   WEBSITE:'Sitio web', HOSTED_WEBSITE:'Web alojada', FACEBOOK:'Facebook', INSTAGRAM:'Instagram', TIKTOK:'TikTok',
   LINKEDIN:'LinkedIn', WHATSAPP:'WhatsApp', LINK_IN_BIO:'Enlace en bio', BOOKING_PLATFORM:'Reservas',
   BUSINESS_DIRECTORY:'Directorio', MAPS:'Mapa', UNKNOWN:'Otro enlace',
+  PHONE:'Teléfono', EMAIL:'Correo', CONTACT_FORM:'Formulario', PROPOSALS:'Propuestas',
 };
 export type Channel = { kind:keyof typeof categories; url:string; origin:string; confirmed:boolean;
+  at?:string; source?:string;
   check?:{status:string;reason:string;title?:string;http?:number;final?:string;https?:boolean;redirects:string[];at:string} };
 export const isSite = (l:Channel) => ['WEBSITE','HOSTED_WEBSITE'].includes(l.kind);
 export const flags = { reviewed: 'Revisado', favorite: 'Favorito', discarded: 'Descartado', blocked: 'No volver a contactar',
-  closed:'Cierre confirmado', active:'Actividad actual comprobada', socialActive:'Red activa comprobada', identityConfirmed:'Confirmé que es la misma sede' };
+  closed:'Cierre confirmado', identityConfirmed:'Confirmé que es la misma sede' };
 export const priorities = ['Muy alta','Alta','Media','Por verificar','Baja','Excluido'];
-export type Business = Record<keyof typeof labels, string> & Record<keyof typeof flags, boolean> & {
+export type Business = Record<keyof typeof signals, 'YES'|'NO'|'UNKNOWN'> & Record<keyof typeof labels, string> & Record<keyof typeof flags, boolean> & {
   id: string; version: number; code: string; state: keyof typeof states;
   created: string; verified: string; reviewedAt: string; classification: string;
   priority:string; reason:string; identity:string; matchReason:string; searchName:string; searchStreet:string; links:Channel[];
 };
-export type Changes = Partial<Pick<Business, keyof typeof flags | keyof typeof labels | 'state' | 'links'>>;
+export type Changes = Partial<Pick<Business, keyof typeof flags | keyof typeof labels | keyof typeof signals | 'state' | 'links'>>;
 export const source = 'https://www.datosabiertos.gob.pe/dataset/registro-nacional-de-entidades-prestadoras-de-servicios-de-salud-renipress';
 export const initial = { category: 'Clínicas dentales', department: 'Lima', province: 'Lima', district: 'Los Olivos',
   text: '', limit: '5', source: 'RENIPRESS' };
@@ -68,7 +76,8 @@ export function searches(b: Business) {
   };
 }
 
-type Result = {rows: Business[]; selected: string[]; added: number};
+export type Domains = Partial<Record<Channel['kind'],string[]>>;
+type Result = {rows: Business[]; selected: string[]; added: number; domains:Domains};
 type Search = {codes: string[]; matches: number};
 export async function request<T = Result>(body: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch('/motor-local', {method: 'POST', signal,
