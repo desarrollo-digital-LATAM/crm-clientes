@@ -9,6 +9,8 @@ LEGACY = ("website", "facebook", "instagram", "tiktok", "linkedin", "maps")
 TEXT = ("brand", "matchName", "matchAddress", "matchDistrict", "matchPhone", "matchDomain")
 MARKS = ("closed", "active", "socialActive", "identityConfirmed")
 SOCIAL = {"FACEBOOK", "INSTAGRAM", "TIKTOK", "LINKEDIN"}
+CONTACT = {"EMAIL", "PHONE", "WHATSAPP", "CONTACT_FORM", "PROPOSALS"}
+SIGNALS = ("recentActivity", "activeProfiles", "visualIdentity", "purchaseIntent", "permission")
 
 
 def norm(value):
@@ -64,9 +66,55 @@ def link(value, origin="MANUAL", confirmed=False):
     return dict(url=url, kind=classify(url), origin=origin, confirmed=confirmed)
 
 
+def channel(value, kind):
+    value = value.strip()
+    if kind == "EMAIL":
+        if len(value) > 254 or not re.fullmatch(r"[a-zA-Z0-9._%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,63}", value):
+            raise ValueError
+        value = value.lower()
+    elif kind in ("PHONE", "WHATSAPP") and re.fullmatch(r"\+?[\d ().-]+", value):
+        digits = re.sub(r"\D", "", value)
+        if not 7 <= len(digits) <= 15:
+            raise ValueError
+        value = ("+" if value.startswith("+") else "") + digits
+    else:
+        result = link(value)
+        if kind in ("CONTACT_FORM", "PROPOSALS", "BOOKING_PLATFORM", "BUSINESS_DIRECTORY", "UNKNOWN") and result["kind"] in SITES | {"UNKNOWN"}:
+            result["kind"] = kind
+        elif kind and result["kind"] != kind:
+            raise ValueError
+        return result
+    return dict(url=value, kind=kind, origin="MANUAL", confirmed=False)
+
+
+def channel_key(entry):
+    value = entry["url"]
+    kind = entry["kind"]
+    if kind == "EMAIL":
+        return value.lower()
+    if kind == "PHONE" or (kind == "WHATSAPP" and not value.startswith("http")):
+        digits = re.sub(r"\D", "", value)
+        return kind + ":" + (digits[2:] if digits.startswith("51") and len(digits) == 11 else digits)
+    u = urlsplit(value)
+    if u.hostname == "wa.me" and u.path.strip("/").isdigit():
+        return channel_key(dict(kind="WHATSAPP", url=u.path.strip("/")))
+    path = u.path.rstrip("/")
+    if kind in SOCIAL:
+        path = path.lower()
+    return (u.hostname.removeprefix("www."), path, u.query, u.fragment)
+
+
 def expand(row):
     b = {k: "" for k in TEXT} | {k: False for k in MARKS} | row
     b["origin"] = "RENIPRESS" if b["code"] else "MANUAL"
+    for key in SIGNALS:
+        b.setdefault(key, "UNKNOWN")
+    if b["active"] and "recentActivity" not in row:
+        b["recentActivity"] = "YES"
+    if b["socialActive"] and "activeProfiles" not in row:
+        b["activeProfiles"] = "YES"
+    b.setdefault("need", "")
+    b.setdefault("service", "")
     if "links" not in b:
         b["links"] = []
         for k in LEGACY:
@@ -75,6 +123,17 @@ def expand(row):
                     b["links"].append(link(b[k], "ANTERIOR"))
                 except ValueError:
                     pass  # Se conserva el valor original sin convertirlo en enlace navegable.
+    # Los datos históricos se exponen en la colección sin reescribir la base al leer.
+    if "channelsUpdated" not in b:
+        b["links"] = list(b["links"])
+        for key in ("phone", "email", "whatsapp"):
+            if b[key]:
+                try:
+                    entry = channel(b[key], key.upper())
+                    if all(channel_key(entry) != channel_key(x) for x in b["links"]):
+                        b["links"].append(entry | {"origin": "ANTERIOR"})
+                except ValueError:
+                    pass
     return b
 
 
@@ -98,13 +157,15 @@ def priority(b):
             return "Baja", "Web confirmada y accesible. No se probaron sus funciones."
         return "Media", "Web confirmada con problemas o pendiente de evaluación."
     if state == "WEBSITE_NOT_FOUND" and b["evidence"]:
-        if not (b["active"] or b["code"]):
+        if b["recentActivity"] == "NO" or not (b["active"] or b["code"]):
             return "Por verificar", "Comprueba que el negocio sigue activo."
-        social = any(l["kind"] in SOCIAL for l in confirmed)
-        channel = b["phone"] or b["email"] or b["whatsapp"] or any(l["kind"] == "WHATSAPP" for l in confirmed)
-        if social and b["socialActive"] and channel and b["active"]:
-            return "Muy alta", "Sin web localizada; sede activa, red activa y canal comercial."
-        return "Alta", "Sede identificada y activa según la fuente. Investigación sin web localizada."
+        social = b["socialActive"] and any(l["kind"] in SOCIAL for l in confirmed)
+        direct = any(l["kind"] in CONTACT for l in confirmed) or any(b[k] for k in ("phone", "email", "whatsapp"))
+        signs = [text for text, ok in (("red activa", social), ("canal comercial", direct),
+                                       ("necesidad concreta", b["need"])) if ok]
+        rank = "Muy alta" if b["active"] and len(signs) >= 2 else "Alta"
+        activity = "actividad reciente" if b["active"] else "activa al corte registral"
+        return rank, "Sede identificada sin web localizada: " + ", ".join([activity, *signs]) + "."
     return "Por verificar", "Falta evidencia de la investigación web."
 
 

@@ -104,7 +104,7 @@ def search(query, source, saved=()):
 
 
 def clean(values, creating=False):
-    allowed = {*CONTACTS, *FLAGS, *presence.TEXT, "state"}
+    allowed = {*CONTACTS, *FLAGS, *presence.TEXT, *presence.SIGNALS, "state", "need", "service"}
     if creating:
         allowed.update(IDENTITY)
     if not isinstance(values, dict) or set(values) - allowed:
@@ -124,6 +124,8 @@ def clean(values, creating=False):
                     raise Invalid("Usa enlaces públicos completos con https:// o http://.")
             if key == "state" and value not in STATES:
                 raise Invalid("Situación web no válida.")
+            if key in presence.SIGNALS and value not in ("UNKNOWN", "YES", "NO"):
+                raise Invalid("Indicador comercial incorrecto.")
         out[key] = value
     if creating and not all(norm(out.get(key, "")) for key in ("name", "district")):
         raise Invalid("Completa el nombre y el distrito o ubicación.")
@@ -180,27 +182,47 @@ def update(db, item, body, creating=False):
     values = dict(body["changes"])
     submitted = values.pop("links", None)
     changes = clean(values, creating)
+    for flag, signal in (("active", "recentActivity"), ("socialActive", "activeProfiles")):
+        if signal in changes:
+            changes[flag] = changes[signal] == "YES"
+        elif flag in changes:
+            changes[signal] = "YES" if changes[flag] else "UNKNOWN"
     if submitted is None and any(k in changes for k in LINKS):
         submitted = [{"url": changes[k], "confirmed": False} for k in LINKS if changes.get(k)]
         submitted += [l for l in item["links"] if l["url"] not in [item[k] for k in LINKS if k in changes]]
     if submitted is not None:
         if not isinstance(submitted, list) or len(submitted) > 30:
             raise Invalid("Se admiten hasta 30 enlaces por sede.")
-        old = {l["url"]: l for l in item["links"]}
+        old = {(l["url"], l["kind"]): l for l in item["links"]}
         links = {}
+        seen = set()
         for entry in submitted:
             try:
-                new = presence.link(entry["url"])
+                new = presence.channel(entry["url"], entry.get("kind"))
             except (ValueError, AttributeError, KeyError, TypeError):
-                raise Invalid("Revisa la URL. Usa un dominio público HTTP o HTTPS.")
+                raise Invalid("Revisa el tipo y el valor del canal comercial.")
             url = new["url"]
-            if url in links or type(entry.get("confirmed")) is not bool:
-                raise Invalid("Enlace duplicado o confirmación incorrecta.")
-            links[url] = old.get(url, new) | {"confirmed": entry["confirmed"]}
-        if any(l["confirmed"] and not links.get(url, {}).get("confirmed") for url, l in old.items()):
+            key = presence.channel_key(new)
+            if key in seen or type(entry.get("confirmed")) is not bool:
+                raise Invalid("Canal duplicado o confirmación incorrecta.")
+            seen.add(key)
+            ident = (url, new["kind"])
+            previous = old.get(ident)
+            if previous is None or previous["confirmed"] != entry["confirmed"]:
+                source = "PEGADO" if entry.get("origin") == "PEGADO" else "MANUAL"
+                new = (previous or (new | {"origin": source})) | {"confirmed":entry["confirmed"], "at":now()}
+            else:
+                new = previous
+            links[ident] = new
+        if any(l["confirmed"] and not links.get(key, {}).get("confirmed") for key, l in old.items()):
             if body.get("replaceConfirmed") is not True:
                 raise Invalid("Confirma antes de retirar un enlace verificado.")
         changes["links"] = list(links.values())
+        changes["channelsUpdated"] = True
+        for k in ("phone", "email", "whatsapp"):
+            if any(l["kind"] == k.upper() for l in item["links"] + changes["links"]):
+                changes[k] = next((l["url"] for l in links.values() if l["kind"] == k.upper() and l["confirmed"]
+                                   and not l["url"].startswith(("http://", "https://"))), "")
         for k in LINKS:
             changes[k] = next((l["url"] for l in links.values() if l["kind"] == k.upper()), "")
     candidate = item | changes
@@ -287,4 +309,4 @@ def execute(body, path=DB):
                 selected.append(item["id"])
                 added += 1
         return {"rows": [presence.present(row) for row in sorted(rows, key=lambda x: x["created"], reverse=True)],
-                "selected": selected, "added": added}
+                "selected": selected, "added": added, "domains": webcheck.DOMAINS}
